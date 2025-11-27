@@ -88,7 +88,23 @@ serve(async (req) => {
       results.refundCheck = { error: error instanceof Error ? error.message : 'Unknown error' };
     }
 
-    // Task 3: Clean up expired risk cache (older than 24 hours)
+    // Task 3: Monitor deposits for transfer mode orders
+    try {
+      const depositResponse = await fetch(`${supabaseUrl}/functions/v1/monitor-deposits`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${serviceRoleKey}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      results.monitorDeposits = await depositResponse.json();
+      console.log('Monitor deposits result:', results.monitorDeposits);
+    } catch (error) {
+      console.error('Monitor deposits error:', error);
+      results.monitorDeposits = { error: error instanceof Error ? error.message : 'Unknown error' };
+    }
+
+    // Task 4: Clean up expired risk cache (older than 24 hours)
     try {
       const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
       const supabase = createClient(supabaseUrl, serviceRoleKey);

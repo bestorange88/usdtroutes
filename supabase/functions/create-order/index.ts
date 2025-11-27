@@ -181,20 +181,18 @@ serve(async (req) => {
       throw orderError;
     }
 
-    // Create order steps - include platform fee transfer as first step
+    // Create order steps based on destination chain
+    // For transfer mode, the first step is "Wait for Deposit"
     const steps = destinationChain === 'ethereum' 
       ? [
-          { order_id: order.id, step_name: 'Platform Fee Transfer', chain: 'tron', status: 'pending' },
-          { order_id: order.id, step_name: 'Deposit USDT to Router', chain: 'tron', status: 'pending' },
-          { order_id: order.id, step_name: 'Bridge via cBridge', chain: 'tron', status: 'pending' },
-          { order_id: order.id, step_name: 'Swap USDT → USDC', chain: 'ethereum', status: 'pending' },
+          { order_id: order.id, step_name: 'Wait for Deposit', chain: 'tron', status: 'pending' },
+          { order_id: order.id, step_name: 'Bridge BSC → ETH via cBridge', chain: 'bsc', status: 'pending' },
+          { order_id: order.id, step_name: 'Swap USDT → USDC on Uniswap', chain: 'ethereum', status: 'pending' },
           { order_id: order.id, step_name: 'Transfer to Destination', chain: 'ethereum', status: 'pending' },
         ]
       : [
-          { order_id: order.id, step_name: 'Platform Fee Transfer', chain: 'tron', status: 'pending' },
-          { order_id: order.id, step_name: 'Deposit USDT to Router', chain: 'tron', status: 'pending' },
-          { order_id: order.id, step_name: 'Bridge via cBridge', chain: 'tron', status: 'pending' },
-          { order_id: order.id, step_name: 'Transfer to Destination', chain: 'bsc', status: 'pending' },
+          { order_id: order.id, step_name: 'Wait for Deposit', chain: 'tron', status: 'pending' },
+          { order_id: order.id, step_name: 'Transfer USDT to Destination', chain: 'bsc', status: 'pending' },
         ];
 
     const { error: stepsError } = await supabase
@@ -222,6 +220,14 @@ serve(async (req) => {
           destinationChain: order.destination_chain,
           destinationAddress: order.destination_address,
           createdAt: order.created_at,
+        },
+        // Deposit info for transfer mode
+        depositInfo: {
+          address: PLATFORM_FEE_ADDRESS,
+          chain: 'TRON',
+          token: 'USDT (TRC20)',
+          exactAmount: order.amount,
+          instructions: 'Please transfer the exact amount to the address above. Your order will be automatically processed once the deposit is confirmed.',
         },
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
