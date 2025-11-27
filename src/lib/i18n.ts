@@ -109,6 +109,13 @@ export const translations = {
     swapping: '兑换中',
     refunded: '已退款',
     walletRequired: '请先连接钱包',
+    
+    // Transaction Flow
+    insufficientBalance: '余额不足',
+    confirmTransaction: '请确认交易',
+    confirmTransactionDesc: '请在钱包中确认交易',
+    transactionSubmitted: '交易已提交',
+    transactionSubmittedDesc: '交易已提交到区块链，请等待确认',
   },
   en: {
     // Header
@@ -218,6 +225,13 @@ export const translations = {
     swapping: 'Swapping',
     refunded: 'Refunded',
     walletRequired: 'Please connect wallet first',
+    
+    // Transaction Flow
+    insufficientBalance: 'Insufficient Balance',
+    confirmTransaction: 'Please Confirm Transaction',
+    confirmTransactionDesc: 'Please confirm the transaction in your wallet',
+    transactionSubmitted: 'Transaction Submitted',
+    transactionSubmittedDesc: 'Transaction submitted to blockchain, waiting for confirmation',
   },
 } as const;
 
