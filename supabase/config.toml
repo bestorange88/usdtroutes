@@ -1,5 +1,8 @@
 project_id = "wglezgzwdjtjyqdlfvnu"
 
+[functions.execute-bridge]
+verify_jwt = false
+
 [functions.check-address-risk]
 verify_jwt = false
 
