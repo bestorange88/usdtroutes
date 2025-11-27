@@ -1,5 +1,6 @@
 import { ChainIcon } from "./ChainIcon";
 import { TokenIcon } from "./TokenIcon";
+import { useLanguage } from "@/hooks/useLanguage";
 import { ArrowRight, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -9,24 +10,26 @@ interface RouteVisualizationProps {
 }
 
 export const RouteVisualization = ({ route, className }: RouteVisualizationProps) => {
+  const { t } = useLanguage();
+  
   const steps = route === "ethereum" 
     ? [
-        { chain: "tron" as const, token: "usdt" as const, label: "TRON" },
-        { chain: "ethereum" as const, token: "usdt" as const, label: "Bridge" },
+        { chain: "tron" as const, token: "usdt" as const, labelKey: "tron" as const },
+        { chain: "ethereum" as const, token: "usdt" as const, labelKey: "bridge" as const },
         { chain: "ethereum" as const, token: "usdc" as const, label: "Swap" },
       ]
     : [
-        { chain: "tron" as const, token: "usdt" as const, label: "TRON" },
-        { chain: "bsc" as const, token: "usdt" as const, label: "BSC" },
+        { chain: "tron" as const, token: "usdt" as const, labelKey: "tron" as const },
+        { chain: "bsc" as const, token: "usdt" as const, labelKey: "bsc" as const },
       ];
 
   return (
     <div className={cn("glass rounded-xl p-6", className)}>
       <div className="flex items-center justify-between mb-4">
-        <span className="text-sm text-muted-foreground">Route Preview</span>
+        <span className="text-sm text-muted-foreground">{t('bridge')}</span>
         <div className="flex items-center gap-1 text-primary text-sm">
           <Zap className="w-4 h-4" />
-          <span>Optimal</span>
+          <span>cBridge</span>
         </div>
       </div>
       
@@ -42,7 +45,9 @@ export const RouteVisualization = ({ route, className }: RouteVisualizationProps
                   <TokenIcon token={step.token} className="w-4 h-4" />
                 </div>
               </div>
-              <span className="text-xs text-muted-foreground">{step.label}</span>
+              <span className="text-xs text-muted-foreground">
+                {'labelKey' in step ? t(step.labelKey) : step.label}
+              </span>
             </div>
             
             {index < steps.length - 1 && (

@@ -1,41 +1,51 @@
-import { Shield, Zap, RefreshCw, DollarSign } from "lucide-react";
+import { Shield, Zap, RefreshCw, Layers } from "lucide-react";
+import { useLanguage } from "@/hooks/useLanguage";
+import type { TranslationKey } from "@/lib/i18n";
 
-const features = [
+interface Feature {
+  icon: typeof Zap;
+  titleKey: TranslationKey;
+  descKey: TranslationKey;
+}
+
+const features: Feature[] = [
   {
     icon: Zap,
-    title: "Lightning Fast",
-    description: "Cross-chain transfers in minutes, not hours",
+    titleKey: "lightningFast",
+    descKey: "lightningFastDesc",
   },
   {
     icon: Shield,
-    title: "Secure & Audited",
-    description: "Smart contracts verified by leading auditors",
+    titleKey: "secureAudited",
+    descKey: "secureAuditedDesc",
   },
   {
     icon: RefreshCw,
-    title: "Best Routes",
-    description: "Automatic selection of optimal bridge paths",
+    titleKey: "bestRates",
+    descKey: "bestRatesDesc",
   },
   {
-    icon: DollarSign,
-    title: "Low Fees",
-    description: "Competitive rates with no hidden costs",
+    icon: Layers,
+    titleKey: "multiChain",
+    descKey: "multiChainDesc",
   },
 ];
 
 export const Features = () => {
+  const { t } = useLanguage();
+
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto">
       {features.map((feature) => (
         <div
-          key={feature.title}
+          key={feature.titleKey}
           className="group p-4 rounded-xl bg-secondary/30 hover:bg-secondary/50 transition-all duration-300 border border-transparent hover:border-border"
         >
           <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center mb-3 group-hover:bg-primary/20 transition-colors">
             <feature.icon className="w-5 h-5 text-primary" />
           </div>
-          <h3 className="font-medium mb-1">{feature.title}</h3>
-          <p className="text-sm text-muted-foreground">{feature.description}</p>
+          <h3 className="font-medium mb-1">{t(feature.titleKey)}</h3>
+          <p className="text-sm text-muted-foreground">{t(feature.descKey)}</p>
         </div>
       ))}
     </div>

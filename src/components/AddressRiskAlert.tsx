@@ -1,6 +1,8 @@
 import { AlertTriangle, Shield, ShieldX, ShieldCheck, ExternalLink, X } from "lucide-react";
 import { Button } from "./ui/button";
+import { useLanguage } from "@/hooks/useLanguage";
 import { cn } from "@/lib/utils";
+import type { TranslationKey } from "@/lib/i18n";
 
 export type RiskLevel = "safe" | "low" | "medium" | "high" | "blocked";
 
@@ -20,13 +22,20 @@ interface AddressRiskAlertProps {
   className?: string;
 }
 
-const riskConfig = {
+const riskConfig: Record<RiskLevel, {
+  icon: typeof ShieldCheck;
+  color: string;
+  bgColor: string;
+  borderColor: string;
+  titleKey: TranslationKey;
+  allowProceed: boolean;
+}> = {
   safe: {
     icon: ShieldCheck,
     color: "text-green-500",
     bgColor: "bg-green-500/10",
     borderColor: "border-green-500/30",
-    title: "Address Verified",
+    titleKey: "addressVerified",
     allowProceed: true,
   },
   low: {
@@ -34,7 +43,7 @@ const riskConfig = {
     color: "text-blue-500",
     bgColor: "bg-blue-500/10",
     borderColor: "border-blue-500/30",
-    title: "Low Risk",
+    titleKey: "lowRisk",
     allowProceed: true,
   },
   medium: {
@@ -42,7 +51,7 @@ const riskConfig = {
     color: "text-yellow-500",
     bgColor: "bg-yellow-500/10",
     borderColor: "border-yellow-500/30",
-    title: "Medium Risk Detected",
+    titleKey: "mediumRisk",
     allowProceed: true,
   },
   high: {
@@ -50,7 +59,7 @@ const riskConfig = {
     color: "text-orange-500",
     bgColor: "bg-orange-500/10",
     borderColor: "border-orange-500/30",
-    title: "High Risk Warning",
+    titleKey: "highRisk",
     allowProceed: false,
   },
   blocked: {
@@ -58,7 +67,7 @@ const riskConfig = {
     color: "text-destructive",
     bgColor: "bg-destructive/10",
     borderColor: "border-destructive/30",
-    title: "Address Blocked",
+    titleKey: "addressBlockedTitle",
     allowProceed: false,
   },
 };
@@ -70,6 +79,7 @@ export const AddressRiskAlert = ({
   onProceed,
   className,
 }: AddressRiskAlertProps) => {
+  const { t } = useLanguage();
   const config = riskConfig[riskInfo.level];
   const Icon = config.icon;
 
@@ -94,7 +104,7 @@ export const AddressRiskAlert = ({
 
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between mb-1">
-            <h4 className={cn("font-semibold", config.color)}>{config.title}</h4>
+            <h4 className={cn("font-semibold", config.color)}>{t(config.titleKey)}</h4>
             {onDismiss && riskInfo.level !== "blocked" && (
               <button
                 onClick={onDismiss}
@@ -106,13 +116,13 @@ export const AddressRiskAlert = ({
           </div>
 
           <p className="text-sm text-muted-foreground mb-2">
-            Destination: <span className="font-mono">{truncateAddress(address)}</span>
+            {t('destination')}: <span className="font-mono">{truncateAddress(address)}</span>
           </p>
 
           {riskInfo.level !== "safe" && (
             <>
               <div className="flex items-center gap-2 mb-2">
-                <span className="text-xs text-muted-foreground">Risk Score:</span>
+                <span className="text-xs text-muted-foreground">{t('riskScore')}:</span>
                 <div className="flex-1 h-2 bg-secondary rounded-full overflow-hidden">
                   <div
                     className={cn(
@@ -141,18 +151,17 @@ export const AddressRiskAlert = ({
           )}
 
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Source: {riskInfo.source}</span>
-            <span>Checked: {riskInfo.lastChecked}</span>
+            <span>{t('source')}: {riskInfo.source}</span>
+            <span>{t('checked')}: {riskInfo.lastChecked === "Just now" ? t('justNow') : riskInfo.lastChecked}</span>
           </div>
 
           {riskInfo.level === "blocked" && (
             <div className="mt-3 p-3 bg-destructive/5 rounded-lg border border-destructive/20">
               <p className="text-sm text-destructive font-medium mb-1">
-                ⚠️ Transaction Blocked
+                ⚠️ {t('transactionBlocked')}
               </p>
               <p className="text-xs text-muted-foreground">
-                This address has been flagged and is not eligible to receive transfers through our router. 
-                Please verify the address or contact support if you believe this is an error.
+                {t('transactionBlockedDesc')}
               </p>
             </div>
           )}
@@ -160,11 +169,10 @@ export const AddressRiskAlert = ({
           {riskInfo.level === "high" && (
             <div className="mt-3 p-3 bg-orange-500/5 rounded-lg border border-orange-500/20">
               <p className="text-sm text-orange-500 font-medium mb-1">
-                ⚠️ High Risk Warning
+                ⚠️ {t('highRiskWarning')}
               </p>
               <p className="text-xs text-muted-foreground">
-                This address shows high-risk indicators. We strongly advise against proceeding. 
-                Transfer is blocked for your protection.
+                {t('highRiskDesc')}
               </p>
             </div>
           )}
@@ -177,14 +185,14 @@ export const AddressRiskAlert = ({
                 onClick={onProceed}
                 className="text-xs"
               >
-                I Understand, Proceed
+                {t('iUnderstandProceed')}
               </Button>
             )}
             <a
               href="#"
               className="text-xs text-primary hover:underline flex items-center gap-1"
             >
-              View Full Report
+              {t('viewFullReport')}
               <ExternalLink className="w-3 h-3" />
             </a>
           </div>
