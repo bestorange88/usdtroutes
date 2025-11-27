@@ -202,68 +202,44 @@ export const AddressRiskAlert = ({
   );
 };
 
-// Hook to check address risk - mock implementation
+// Hook to check address risk - calls backend API
 export const useAddressRiskCheck = () => {
   const checkAddress = async (address: string): Promise<RiskInfo> => {
-    // Simulate API call delay
-    await new Promise(resolve => setTimeout(resolve, 1000));
+    try {
+      const response = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/check-address-risk`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ address }),
+        }
+      );
 
-    // Mock risk detection logic
-    // In production, call Chainalysis / TRM Labs API
-    const mockBlockedAddresses = [
-      "0x000000000000000000000000000000000000dead",
-      "TDeadAddress000000000000000000000000",
-    ];
+      if (!response.ok) {
+        throw new Error('Failed to check address risk');
+      }
 
-    const mockHighRiskAddresses = [
-      "0x1234567890123456789012345678901234567890",
-    ];
-
-    if (mockBlockedAddresses.some(a => address.toLowerCase().includes(a.toLowerCase()))) {
+      const data = await response.json();
       return {
-        level: "blocked",
-        score: 100,
-        reasons: [
-          "Address is on OFAC sanctions list",
-          "Associated with known illicit activity",
-        ],
-        source: "Chainalysis",
-        lastChecked: "Just now",
+        level: data.level,
+        score: data.score,
+        reasons: data.reasons || [],
+        source: data.source,
+        lastChecked: data.lastChecked || 'Just now',
+      };
+    } catch (error) {
+      console.error('Risk check error:', error);
+      // Return safe as fallback if API fails
+      return {
+        level: 'safe',
+        score: 0,
+        reasons: [],
+        source: 'Fallback',
+        lastChecked: 'Just now',
       };
     }
-
-    if (mockHighRiskAddresses.some(a => address.toLowerCase().includes(a.toLowerCase()))) {
-      return {
-        level: "high",
-        score: 85,
-        reasons: [
-          "Multiple interactions with flagged addresses",
-          "Unusual transaction patterns detected",
-        ],
-        source: "TRM Labs",
-        lastChecked: "Just now",
-      };
-    }
-
-    // Random medium/low risk for demo
-    const random = Math.random();
-    if (random < 0.1) {
-      return {
-        level: "medium",
-        score: 45,
-        reasons: ["Some interactions with low-trust addresses"],
-        source: "Chainalysis",
-        lastChecked: "Just now",
-      };
-    }
-
-    return {
-      level: "safe",
-      score: 5,
-      reasons: [],
-      source: "Chainalysis",
-      lastChecked: "Just now",
-    };
   };
 
   return { checkAddress };
