@@ -4,14 +4,22 @@ import { ChainIcon } from "./ChainIcon";
 import { TokenIcon } from "./TokenIcon";
 import { RouteVisualization } from "./RouteVisualization";
 import { DestinationAddress } from "./DestinationAddress";
+import { TransactionStatus } from "./TransactionStatus";
 import { useLanguage } from "@/hooks/useLanguage";
+import { useOrderTracking } from "@/hooks/useOrderTracking";
+import { api } from "@/lib/api";
 import { ArrowDown, ChevronDown, Wallet, Info, Clock, Percent, AlertTriangle, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 import type { RiskLevel } from "./AddressRiskAlert";
 
 type DestinationChain = "ethereum" | "bsc";
 
-export const SwapCard = () => {
+interface SwapCardProps {
+  walletAddress?: string | null;
+}
+
+export const SwapCard = ({ walletAddress }: SwapCardProps) => {
   const { t } = useLanguage();
   const [amount, setAmount] = useState("");
   const [destination, setDestination] = useState<DestinationChain>("ethereum");
@@ -19,6 +27,9 @@ export const SwapCard = () => {
   const [destinationAddress, setDestinationAddress] = useState("");
   const [addressRisk, setAddressRisk] = useState<{ level: RiskLevel; canProceed: boolean } | null>(null);
   const [isSwapping, setIsSwapping] = useState(false);
+  const [currentOrderId, setCurrentOrderId] = useState<string | null>(null);
+
+  const { order, steps } = useOrderTracking(currentOrderId);
 
   const estimatedOutput = amount ? (parseFloat(amount) * 0.997).toFixed(2) : "0.00";
   const fee = amount ? (parseFloat(amount) * 0.003).toFixed(4) : "0.00";
@@ -27,15 +38,69 @@ export const SwapCard = () => {
     setAddressRisk({ level, canProceed });
   };
 
-  const canSwap = amount && parseFloat(amount) > 0 && destinationAddress && addressRisk?.canProceed !== false;
+  const canSwap = walletAddress && amount && parseFloat(amount) > 0 && destinationAddress && addressRisk?.canProceed !== false;
 
   const handleSwap = async () => {
-    if (!canSwap) return;
+    if (!canSwap || !walletAddress) {
+      if (!walletAddress) {
+        toast.error(t('walletRequired'));
+      }
+      return;
+    }
+    
     setIsSwapping(true);
-    // Mock swap - in production this would call the backend API
-    await new Promise(resolve => setTimeout(resolve, 2000));
+    
+    const result = await api.createOrder({
+      userWalletAddress: walletAddress,
+      destinationChain: destination,
+      destinationAddress,
+      amount: parseFloat(amount),
+      destinationToken: destination === "ethereum" ? "USDC" : "USDT",
+    });
+    
+    if (result.success && result.order) {
+      setCurrentOrderId(result.order.id);
+      toast.success(t('orderCreated'), { description: t('orderCreatedDesc') });
+    } else {
+      toast.error(t('orderFailed'), { description: result.error });
+    }
+    
     setIsSwapping(false);
   };
+
+  const handleCloseStatus = () => {
+    setCurrentOrderId(null);
+    setAmount("");
+    setDestinationAddress("");
+    setAddressRisk(null);
+  };
+
+  // Show transaction status if there's an active order
+  if (currentOrderId && order) {
+    const transactionSteps = steps.map(step => ({
+      id: step.id,
+      label: step.stepName,
+      chain: step.chain as "tron" | "ethereum" | "bsc",
+      status: step.status === "completed" ? "completed" as const : 
+              step.status === "failed" ? "failed" as const :
+              step.status === "processing" ? "processing" as const : "pending" as const,
+      txHash: step.txHash,
+      timestamp: step.completedAt ? new Date(step.completedAt).toLocaleString() : undefined,
+    }));
+
+    return (
+      <div className="w-full max-w-lg mx-auto">
+        <TransactionStatus
+          steps={transactionSteps}
+          fromToken="USDT (TRC20)"
+          toToken={`${order.destinationToken} (${destination === "ethereum" ? "ERC20" : "BEP20"})`}
+          amount={order.amount.toString()}
+          estimatedOutput={order.estimatedOutput?.toString() || estimatedOutput}
+          onClose={handleCloseStatus}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-lg mx-auto">
