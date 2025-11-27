@@ -41,11 +41,28 @@ export interface TransferEstimate {
   platformFee: string;
   platformFeeRate: number;
   platformFeeAddress: string;
+  swapFee?: string;
+  routeAdditionalFee?: string;
   totalFee: string;
   maxSlippage: number;
   bridgeRate: string;
   srcChainId: number;
   dstChainId: number;
+  route?: {
+    hops: RouteHop[];
+    estimatedTime: number;
+    intermediaryChain: string | null;
+  };
+  cBridgeEstimate?: any;
+}
+
+export interface RouteHop {
+  type: 'deposit' | 'cbridge' | 'swap' | 'transfer';
+  fromChain: string;
+  toChain: string;
+  fromToken: string;
+  toToken: string;
+  description: string;
 }
 
 export interface TransferParams {
