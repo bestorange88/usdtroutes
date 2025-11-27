@@ -6,6 +6,15 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+// Validation helpers
+function isValidWalletAddress(address: string): boolean {
+  // ETH/BSC address
+  if (/^0x[a-fA-F0-9]{40}$/.test(address)) return true;
+  // TRON address
+  if (/^T[a-zA-Z0-9]{33}$/.test(address)) return true;
+  return false;
+}
+
 interface RiskCheckResult {
   level: 'safe' | 'low' | 'medium' | 'high' | 'blocked';
   score: number;
@@ -51,7 +60,7 @@ async function checkWithGoPlus(address: string): Promise<{ isRisky: boolean; rea
 
     for (const chainId of chains) {
       const url = `https://api.gopluslabs.io/api/v1/address_security/${address}?chain_id=${chainId}`;
-      console.log(`Checking GoPlus API for chain ${chainId}: ${url}`);
+      console.log(`Checking GoPlus API for chain ${chainId}`);
       
       const response = await fetch(url);
       if (!response.ok) {
@@ -60,7 +69,6 @@ async function checkWithGoPlus(address: string): Promise<{ isRisky: boolean; rea
       }
 
       const data = await response.json();
-      console.log(`GoPlus response for chain ${chainId}:`, JSON.stringify(data));
 
       if (data.result && Object.keys(data.result).length > 0) {
         const result = data.result;
@@ -147,9 +155,18 @@ serve(async (req) => {
   try {
     const { address } = await req.json();
     
-    if (!address) {
+    // Validate address is provided
+    if (!address || typeof address !== 'string') {
       return new Response(
         JSON.stringify({ error: 'Address is required' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Validate address format
+    if (!isValidWalletAddress(address)) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid wallet address format' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -262,7 +279,7 @@ serve(async (req) => {
   } catch (error) {
     console.error('Error in check-address-risk:', error);
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : 'Unknown error' }),
+      JSON.stringify({ error: 'Internal server error' }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }
