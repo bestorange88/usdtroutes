@@ -1,6 +1,6 @@
 export type Language = 'zh' | 'en';
 
-export const translations = {
+export const translations: Record<string, Record<string, string>> = {
   zh: {
     // Header
     swap: '兑换',
@@ -150,6 +150,24 @@ export const translations = {
     transferInstruction2: '点击创建订单获取收款地址',
     transferInstruction3: '扫码或复制地址，转入对应金额',
     transferInstruction4: '等待系统确认并完成跨链',
+
+    // Order Status Tracker
+    orderStatus: '订单状态',
+    orderId: '订单号',
+    orderNotFound: '订单未找到',
+    progress: '进度',
+    received: '已收到',
+    status_pending: '等待中',
+    status_deposited: '已存入',
+    status_bridging: '跨链中',
+    status_swapping: '兑换中',
+    status_completed: '已完成',
+    status_failed: '失败',
+    status_refunded: '已退款',
+    step_wait_for_deposit: '等待存款',
+    step_bridge: '跨链',
+    step_swap: '兑换',
+    step_transfer: '转账',
   },
   en: {
     // Header
@@ -300,6 +318,24 @@ export const translations = {
     transferInstruction2: 'Click create order to get deposit address',
     transferInstruction3: 'Scan QR or copy address, transfer the exact amount',
     transferInstruction4: 'Wait for system confirmation and cross-chain completion',
+
+    // Order Status Tracker
+    orderStatus: 'Order Status',
+    orderId: 'Order ID',
+    orderNotFound: 'Order not found',
+    progress: 'Progress',
+    received: 'Received',
+    status_pending: 'Pending',
+    status_deposited: 'Deposited',
+    status_bridging: 'Bridging',
+    status_swapping: 'Swapping',
+    status_completed: 'Completed',
+    status_failed: 'Failed',
+    status_refunded: 'Refunded',
+    step_wait_for_deposit: 'Wait for Deposit',
+    step_bridge: 'Bridge',
+    step_swap: 'Swap',
+    step_transfer: 'Transfer',
   },
 } as const;
 
