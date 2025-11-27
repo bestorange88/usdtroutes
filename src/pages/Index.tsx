@@ -1,15 +1,19 @@
+import { useState } from "react";
 import { Header } from "@/components/Header";
 import { SwapCard } from "@/components/SwapCard";
 import { Stats } from "@/components/Stats";
 import { Features } from "@/components/Features";
 import { useLanguage } from "@/hooks/useLanguage";
 
+type WalletInfo = { type: "tron" | "evm" | null; address: string | null; chain: string };
+
 const Index = () => {
   const { t } = useLanguage();
+  const [wallet, setWallet] = useState<WalletInfo>({ type: null, address: null, chain: "" });
 
   return (
     <div className="min-h-screen">
-      <Header />
+      <Header onWalletChange={setWallet} />
       
       <main className="container mx-auto px-4 pt-24 pb-16">
         {/* Hero Section */}
@@ -29,7 +33,7 @@ const Index = () => {
 
         {/* Swap Card */}
         <section className="mb-16">
-          <SwapCard />
+          <SwapCard walletAddress={wallet.address} />
         </section>
 
         {/* Features */}

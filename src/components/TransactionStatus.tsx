@@ -1,8 +1,8 @@
-import { useState, useEffect } from "react";
 import { CheckCircle2, Clock, Loader2, XCircle, ExternalLink, ArrowRight } from "lucide-react";
 import { ChainIcon } from "./ChainIcon";
 import { TokenIcon } from "./TokenIcon";
 import { Button } from "./ui/button";
+import { useLanguage } from "@/hooks/useLanguage";
 import { cn } from "@/lib/utils";
 
 export type TransactionStep = "pending" | "processing" | "completed" | "failed";
@@ -49,6 +49,8 @@ export const TransactionStatus = ({
   onClose,
   className,
 }: TransactionStatusProps) => {
+  const { t } = useLanguage();
+
   const getExplorerUrl = (chain: string, txHash: string) => {
     switch (chain) {
       case "tron":
@@ -69,10 +71,10 @@ export const TransactionStatus = ({
     <div className={cn("glass rounded-2xl p-6 shadow-[var(--shadow-card)]", className)}>
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
-        <h3 className="text-lg font-semibold">Transaction Status</h3>
+        <h3 className="text-lg font-semibold">{t('transactionStatus')}</h3>
         {(allCompleted || hasFailed) && (
           <Button variant="ghost" size="sm" onClick={onClose}>
-            Close
+            {t('close')}
           </Button>
         )}
       </div>
@@ -131,7 +133,7 @@ export const TransactionStatus = ({
                       rel="noopener noreferrer"
                       className="text-xs text-primary hover:underline flex items-center gap-1 mt-1"
                     >
-                      View on Explorer
+                      {t('viewOnExplorer')}
                       <ExternalLink className="w-3 h-3" />
                     </a>
                   )}
@@ -150,9 +152,9 @@ export const TransactionStatus = ({
                   step.status === "processing" ? "bg-primary/10 text-primary" :
                   "bg-secondary text-muted-foreground"
                 )}>
-                  {step.status === "processing" ? "Processing..." :
-                   step.status === "completed" ? "Done" :
-                   step.status === "failed" ? "Failed" : "Pending"}
+                  {step.status === "processing" ? t('processingStatus') :
+                   step.status === "completed" ? t('done') :
+                   step.status === "failed" ? t('failed') : t('pending')}
                 </div>
               </div>
 
@@ -169,10 +171,10 @@ export const TransactionStatus = ({
         <div className="mt-4 p-4 bg-green-500/10 border border-green-500/20 rounded-xl">
           <div className="flex items-center gap-2 text-green-500 font-medium mb-1">
             <CheckCircle2 className="w-5 h-5" />
-            Transaction Completed!
+            {t('transactionCompleted')}
           </div>
           <p className="text-sm text-muted-foreground">
-            Your {toToken} has been successfully transferred to your destination wallet.
+            {t('transactionCompletedDesc')}
           </p>
         </div>
       )}
@@ -182,13 +184,13 @@ export const TransactionStatus = ({
         <div className="mt-4 p-4 bg-destructive/10 border border-destructive/20 rounded-xl">
           <div className="flex items-center gap-2 text-destructive font-medium mb-1">
             <XCircle className="w-5 h-5" />
-            Transaction Failed
+            {t('transactionFailed')}
           </div>
           <p className="text-sm text-muted-foreground mb-3">
-            Something went wrong. Your funds are safe and will be refunded automatically.
+            {t('transactionFailedDesc')}
           </p>
           <Button variant="outline" size="sm">
-            Contact Support
+            {t('contactSupport')}
           </Button>
         </div>
       )}
@@ -196,22 +198,3 @@ export const TransactionStatus = ({
   );
 };
 
-// Demo component to show transaction progress
-export const TransactionStatusDemo = () => {
-  const [demoSteps, setDemoSteps] = useState<Step[]>([
-    { id: "1", label: "Deposit USDT to Router", chain: "tron", status: "completed", txHash: "abc123...", timestamp: "2 min ago" },
-    { id: "2", label: "Bridge via cBridge", chain: "tron", status: "processing" },
-    { id: "3", label: "Swap USDT → USDC", chain: "ethereum", status: "pending" },
-    { id: "4", label: "Transfer to Destination", chain: "ethereum", status: "pending" },
-  ]);
-
-  return (
-    <TransactionStatus
-      steps={demoSteps}
-      fromToken="USDT (TRC20)"
-      toToken="USDC (ERC20)"
-      amount="1,000.00"
-      estimatedOutput="997.00"
-    />
-  );
-};

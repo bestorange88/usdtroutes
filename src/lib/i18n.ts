@@ -94,6 +94,19 @@ export const translations = {
     // Hero
     heroTitle: '跨链 USDT 路由器',
     heroSubtitle: '安全、快速地将 USDT 从波场转移到以太坊或币安链',
+
+    // History Page
+    noTransactions: '暂无交易记录',
+    noTransactionsDesc: '您的跨链交易记录将显示在这里',
+    connectToViewHistory: '连接钱包查看您的交易历史',
+    orderCreated: '订单已创建',
+    orderCreatedDesc: '您的跨链订单已成功提交',
+    orderFailed: '订单创建失败',
+    deposited: '已存款',
+    bridging: '跨链中',
+    swapping: '兑换中',
+    refunded: '已退款',
+    walletRequired: '请先连接钱包',
   },
   en: {
     // Header
@@ -188,6 +201,19 @@ export const translations = {
     // Hero
     heroTitle: 'Cross-Chain USDT Router',
     heroSubtitle: 'Securely and quickly transfer USDT from TRON to Ethereum or BSC',
+
+    // History Page
+    noTransactions: 'No Transactions Yet',
+    noTransactionsDesc: 'Your cross-chain transactions will appear here',
+    connectToViewHistory: 'Connect your wallet to view your transaction history',
+    orderCreated: 'Order Created',
+    orderCreatedDesc: 'Your cross-chain order has been submitted successfully',
+    orderFailed: 'Order Creation Failed',
+    deposited: 'Deposited',
+    bridging: 'Bridging',
+    swapping: 'Swapping',
+    refunded: 'Refunded',
+    walletRequired: 'Please connect wallet first',
   },
 } as const;
 
