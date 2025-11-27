@@ -7,8 +7,11 @@ import { DestinationAddress } from "./DestinationAddress";
 import { TransactionStatus } from "./TransactionStatus";
 import { useLanguage } from "@/hooks/useLanguage";
 import { useOrderTracking } from "@/hooks/useOrderTracking";
+import { useBridgeEstimate } from "@/hooks/useBridgeEstimate";
+import { useTronLink } from "@/hooks/useTronLink";
 import { api } from "@/lib/api";
-import { ArrowDown, ChevronDown, Wallet, Info, Clock, Percent, AlertTriangle, Loader2 } from "lucide-react";
+import { CHAIN_CONFIG } from "@/lib/cbridge";
+import { ArrowDown, ChevronDown, Wallet, Info, Clock, Percent, AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import type { RiskLevel } from "./AddressRiskAlert";
@@ -27,23 +30,41 @@ export const SwapCard = ({ walletAddress }: SwapCardProps) => {
   const [destinationAddress, setDestinationAddress] = useState("");
   const [addressRisk, setAddressRisk] = useState<{ level: RiskLevel; canProceed: boolean } | null>(null);
   const [isSwapping, setIsSwapping] = useState(false);
+  const [swapStep, setSwapStep] = useState<'idle' | 'approving' | 'transferring' | 'bridging'>('idle');
   const [currentOrderId, setCurrentOrderId] = useState<string | null>(null);
 
   const { order, steps } = useOrderTracking(currentOrderId);
+  const tronLink = useTronLink();
+  
+  // Get real-time bridge estimate
+  const { fees, isLoading: isEstimating, error: estimateError, refetch: refetchEstimate } = useBridgeEstimate(
+    amount,
+    'tron',
+    destination,
+    'USDT'
+  );
 
-  // Fee calculations
-  const platformFeeRate = 0.03; // 3% platform fee
-  const bridgeFeeRate = 0.003; // 0.3% bridge/swap fee
-  const platformFee = amount ? (parseFloat(amount) * platformFeeRate).toFixed(4) : "0.00";
-  const bridgeFee = amount ? (parseFloat(amount) * bridgeFeeRate).toFixed(4) : "0.00";
-  const totalFeeRate = platformFeeRate + bridgeFeeRate;
-  const estimatedOutput = amount ? (parseFloat(amount) * (1 - totalFeeRate)).toFixed(2) : "0.00";
+  // Display values
+  const platformFee = fees.platformFee.toFixed(4);
+  const bridgeFee = fees.bridgeFee.toFixed(4);
+  const estimatedOutput = fees.netAmount.toFixed(2);
+  const totalFee = fees.totalFee.toFixed(4);
 
   const handleRiskCheck = (level: RiskLevel, canProceed: boolean) => {
     setAddressRisk({ level, canProceed });
   };
 
-  const canSwap = walletAddress && amount && parseFloat(amount) > 0 && destinationAddress && addressRisk?.canProceed !== false;
+  // Check USDT balance
+  const hasEnoughBalance = tronLink.usdtBalance 
+    ? parseFloat(tronLink.usdtBalance) >= parseFloat(amount || '0') 
+    : true;
+
+  const canSwap = walletAddress && 
+    amount && 
+    parseFloat(amount) > 0 && 
+    destinationAddress && 
+    addressRisk?.canProceed !== false &&
+    hasEnoughBalance;
 
   const handleSwap = async () => {
     if (!canSwap || !walletAddress) {
@@ -52,25 +73,66 @@ export const SwapCard = ({ walletAddress }: SwapCardProps) => {
       }
       return;
     }
-    
-    setIsSwapping(true);
-    
-    const result = await api.createOrder({
-      userWalletAddress: walletAddress,
-      destinationChain: destination,
-      destinationAddress,
-      amount: parseFloat(amount),
-      destinationToken: destination === "ethereum" ? "USDC" : "USDT",
-    });
-    
-    if (result.success && result.order) {
-      setCurrentOrderId(result.order.id);
-      toast.success(t('orderCreated'), { description: t('orderCreatedDesc') });
-    } else {
-      toast.error(t('orderFailed'), { description: result.error });
+
+    if (!hasEnoughBalance) {
+      toast.error(t('insufficientBalance'));
+      return;
     }
     
-    setIsSwapping(false);
+    setIsSwapping(true);
+    setSwapStep('idle');
+
+    try {
+      // Step 1: Create order in backend
+      const result = await api.createOrder({
+        userWalletAddress: walletAddress,
+        destinationChain: destination,
+        destinationAddress,
+        amount: parseFloat(amount),
+        destinationToken: destination === "ethereum" ? "USDC" : "USDT",
+      });
+      
+      if (!result.success || !result.order) {
+        toast.error(t('orderFailed'), { description: result.error });
+        setIsSwapping(false);
+        return;
+      }
+
+      const orderId = result.order.id;
+      setCurrentOrderId(orderId);
+      toast.success(t('orderCreated'), { description: t('orderCreatedDesc') });
+
+      // Step 2: Execute on-chain transaction (platform fee + bridge)
+      setSwapStep('transferring');
+      toast.info(t('confirmTransaction'), { description: t('confirmTransactionDesc') });
+
+      const destinationChainId = CHAIN_CONFIG[destination].chainId;
+      
+      // For now, just transfer platform fee directly
+      // In production, this would interact with the deployed TronRouter contract
+      const txResult = await tronLink.executeCrossChainTransfer(
+        'PLACEHOLDER_ROUTER_ADDRESS', // Replace with deployed router address
+        parseFloat(amount),
+        destinationAddress,
+        destinationChainId
+      );
+
+      if (txResult) {
+        toast.success(t('transactionSubmitted'), { 
+          description: t('transactionSubmittedDesc') 
+        });
+        
+        // Update order with deposit tx hash
+        // The backend will track bridge status automatically
+      }
+
+    } catch (error: any) {
+      console.error('Swap error:', error);
+      toast.error(t('transactionFailed'), { description: error.message });
+    } finally {
+      setIsSwapping(false);
+      setSwapStep('idle');
+    }
   };
 
   const handleCloseStatus = () => {
@@ -122,7 +184,12 @@ export const SwapCard = ({ walletAddress }: SwapCardProps) => {
         <div className="bg-secondary/50 rounded-xl p-4 mb-2">
           <div className="flex items-center justify-between mb-2">
             <span className="text-sm text-muted-foreground">{t('from')}</span>
-            <span className="text-sm text-muted-foreground">{t('balanceLabel')}: 10,000.00</span>
+            <span className={cn(
+              "text-sm",
+              !hasEnoughBalance && amount ? "text-destructive" : "text-muted-foreground"
+            )}>
+              {t('balanceLabel')}: {tronLink.usdtBalance || '0.00'} USDT
+            </span>
           </div>
           <div className="flex items-center gap-3">
             <input
@@ -233,14 +300,24 @@ export const SwapCard = ({ walletAddress }: SwapCardProps) => {
               <Percent className="w-4 h-4" />
               <span>{t('bridgeFee')}</span>
             </div>
-            <span className="text-foreground">{bridgeFee} USDT (0.3%)</span>
+            <div className="flex items-center gap-2">
+              <span className="text-foreground">{bridgeFee} USDT</span>
+              {isEstimating && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
+              <button 
+                onClick={() => refetchEstimate()} 
+                className="text-muted-foreground hover:text-foreground transition-colors"
+                disabled={isEstimating}
+              >
+                <RefreshCw className={cn("w-3 h-3", isEstimating && "animate-spin")} />
+              </button>
+            </div>
           </div>
           <div className="flex items-center justify-between text-sm border-t border-border pt-2">
             <div className="flex items-center gap-2 text-muted-foreground">
               <Percent className="w-4 h-4" />
               <span>{t('totalFee')}</span>
             </div>
-            <span className="text-foreground font-medium">{(parseFloat(platformFee) + parseFloat(bridgeFee)).toFixed(4)} USDT (3.3%)</span>
+            <span className="text-foreground font-medium">{totalFee} USDT</span>
           </div>
           <div className="flex items-center justify-between text-sm">
             <div className="flex items-center gap-2 text-muted-foreground">
@@ -259,6 +336,14 @@ export const SwapCard = ({ walletAddress }: SwapCardProps) => {
           </div>
         )}
 
+        {/* Insufficient Balance Warning */}
+        {!hasEnoughBalance && amount && parseFloat(amount) > 0 && (
+          <div className="mb-4 p-3 bg-destructive/10 border border-destructive/20 rounded-lg flex items-center gap-2 text-sm text-destructive">
+            <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+            <span>{t('insufficientBalance')}</span>
+          </div>
+        )}
+
         {/* CTA Button */}
         <Button 
           variant="gradient" 
@@ -270,12 +355,17 @@ export const SwapCard = ({ walletAddress }: SwapCardProps) => {
           {isSwapping ? (
             <>
               <Loader2 className="w-5 h-5 animate-spin" />
-              {t('processing')}
+              {swapStep === 'transferring' ? t('confirmTransaction') : t('processing')}
             </>
           ) : addressRisk?.level === "blocked" ? (
             <>
               <AlertTriangle className="w-5 h-5" />
               {t('addressBlocked')}
+            </>
+          ) : !hasEnoughBalance && amount && parseFloat(amount) > 0 ? (
+            <>
+              <AlertTriangle className="w-5 h-5" />
+              {t('insufficientBalance')}
             </>
           ) : !destinationAddress ? (
             <>
