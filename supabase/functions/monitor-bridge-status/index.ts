@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-internal-signature, x-internal-timestamp',
 };
 
 // cBridge API endpoint
@@ -23,9 +23,44 @@ const STATUS_MAP: Record<number, string> = {
   9: 'refunded',     // TRANSFER_REFUNDED
 };
 
+// Authentication - verify internal service calls
+function verifyInternalRequest(req: Request): boolean {
+  const signature = req.headers.get('x-internal-signature');
+  const timestamp = req.headers.get('x-internal-timestamp');
+  const expectedSecret = Deno.env.get('INTERNAL_API_SECRET');
+  
+  if (!expectedSecret) {
+    console.warn('INTERNAL_API_SECRET not configured - blocking request');
+    return false;
+  }
+  
+  if (!signature || !timestamp) {
+    return false;
+  }
+  
+  const timestampNum = parseInt(timestamp);
+  const now = Date.now();
+  if (isNaN(timestampNum) || Math.abs(now - timestampNum) > 5 * 60 * 1000) {
+    console.warn('Internal request timestamp expired or invalid');
+    return false;
+  }
+  
+  const expectedSignature = `${expectedSecret}-${timestamp}`;
+  return signature === expectedSignature;
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
+  }
+
+  // SECURITY: Verify this is an authorized internal request
+  if (!verifyInternalRequest(req)) {
+    console.warn('Unauthorized monitor-bridge-status request blocked');
+    return new Response(
+      JSON.stringify({ error: 'Unauthorized' }),
+      { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
   }
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -77,7 +112,7 @@ serve(async (req) => {
 
               // Add error message if failed
               if (newStatus === 'failed' && status.refundReason) {
-                updateData.error_message = status.refundReason;
+                updateData.error_message = status.refundReason.slice(0, 1000); // Limit length
               }
 
               await supabase
@@ -157,7 +192,7 @@ serve(async (req) => {
   } catch (error) {
     console.error('Monitor error:', error);
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : 'Unknown error' }),
+      JSON.stringify({ error: 'Internal server error' }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }

@@ -10,6 +10,32 @@ const corsHeaders = {
 const PLATFORM_FEE_RATE = 0.03; // 3%
 const PLATFORM_FEE_ADDRESS = 'TYQ25cuZhn7hY5exeaTgih9fuG6RKC4bxj'; // TRON address
 
+// Validation helpers
+function isValidEthAddress(address: string): boolean {
+  return /^0x[a-fA-F0-9]{40}$/.test(address);
+}
+
+function isValidTronAddress(address: string): boolean {
+  return /^T[a-zA-Z0-9]{33}$/.test(address);
+}
+
+function isValidWalletAddress(address: string): boolean {
+  return isValidEthAddress(address) || isValidTronAddress(address);
+}
+
+function isValidChain(chain: string): chain is 'ethereum' | 'bsc' {
+  return ['ethereum', 'bsc'].includes(chain);
+}
+
+function isValidToken(token: string): boolean {
+  return ['USDT', 'USDC'].includes(token.toUpperCase());
+}
+
+function sanitizeString(str: string, maxLength: number = 500): string {
+  if (typeof str !== 'string') return '';
+  return str.slice(0, maxLength).trim();
+}
+
 interface CreateOrderRequest {
   userWalletAddress: string;
   destinationChain: 'ethereum' | 'bsc';
@@ -29,17 +55,57 @@ serve(async (req) => {
     const { userWalletAddress, destinationChain, destinationAddress, amount, destinationToken } = body;
 
     // Validate required fields
-    if (!userWalletAddress || !destinationChain || !destinationAddress || !amount) {
+    if (!userWalletAddress || !destinationChain || !destinationAddress || !amount || !destinationToken) {
       return new Response(
         JSON.stringify({ error: 'Missing required fields' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    // Validate amount
-    if (amount <= 0) {
+    // Validate userWalletAddress format
+    if (!isValidWalletAddress(userWalletAddress)) {
       return new Response(
-        JSON.stringify({ error: 'Amount must be greater than 0' }),
+        JSON.stringify({ error: 'Invalid user wallet address format' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Validate destinationAddress format
+    if (!isValidWalletAddress(destinationAddress)) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid destination address format' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Validate destination chain
+    if (!isValidChain(destinationChain)) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid destination chain. Must be ethereum or bsc' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Validate destination token
+    if (!isValidToken(destinationToken)) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid destination token. Must be USDT or USDC' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Validate amount
+    if (typeof amount !== 'number' || isNaN(amount) || amount <= 0) {
+      return new Response(
+        JSON.stringify({ error: 'Amount must be a positive number' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Validate amount range (min 10, max 100,000 USDT)
+    if (amount < 10 || amount > 100000) {
+      return new Response(
+        JSON.stringify({ error: 'Amount must be between 10 and 100,000 USDT' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -91,18 +157,18 @@ serve(async (req) => {
     const { data: order, error: orderError } = await supabase
       .from('orders')
       .insert({
-        user_wallet_address: userWalletAddress,
+        user_wallet_address: sanitizeString(userWalletAddress, 100),
         source_chain: 'tron',
         destination_chain: destinationChain,
         source_token: 'USDT',
-        destination_token: destinationToken,
+        destination_token: sanitizeString(destinationToken.toUpperCase(), 10),
         amount,
         estimated_output: estimatedOutput,
         fee: bridgeFee,
         platform_fee: platformFee,
         platform_fee_address: PLATFORM_FEE_ADDRESS,
         platform_fee_rate: PLATFORM_FEE_RATE,
-        destination_address: destinationAddress,
+        destination_address: sanitizeString(destinationAddress, 100),
         status: 'pending',
         risk_level: riskLevel,
         risk_score: riskScore,
@@ -164,7 +230,7 @@ serve(async (req) => {
   } catch (error) {
     console.error('Error in create-order:', error);
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : 'Unknown error' }),
+      JSON.stringify({ error: 'Internal server error' }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }

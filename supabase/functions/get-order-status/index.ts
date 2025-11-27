@@ -6,6 +6,25 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+// Validation helpers
+function isValidUUID(str: string): boolean {
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  return uuidRegex.test(str);
+}
+
+function isValidWalletAddress(address: string): boolean {
+  // ETH/BSC address
+  if (/^0x[a-fA-F0-9]{40}$/.test(address)) return true;
+  // TRON address
+  if (/^T[a-zA-Z0-9]{33}$/.test(address)) return true;
+  return false;
+}
+
+function sanitizeString(str: string, maxLength: number = 100): string {
+  if (typeof str !== 'string') return '';
+  return str.slice(0, maxLength).trim();
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
@@ -19,6 +38,22 @@ serve(async (req) => {
     if (!orderId && !walletAddress) {
       return new Response(
         JSON.stringify({ error: 'Either orderId or walletAddress is required' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Validate orderId if provided
+    if (orderId && !isValidUUID(orderId)) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid orderId format' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Validate walletAddress if provided
+    if (walletAddress && !isValidWalletAddress(walletAddress)) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid wallet address format' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -89,10 +124,11 @@ serve(async (req) => {
     }
 
     // Get orders by wallet address
+    const sanitizedWallet = sanitizeString(walletAddress!, 100);
     const { data: orders, error: ordersError } = await supabase
       .from('orders')
       .select('*')
-      .eq('user_wallet_address', walletAddress)
+      .eq('user_wallet_address', sanitizedWallet)
       .order('created_at', { ascending: false })
       .limit(50);
 
@@ -123,7 +159,7 @@ serve(async (req) => {
   } catch (error) {
     console.error('Error in get-order-status:', error);
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : 'Unknown error' }),
+      JSON.stringify({ error: 'Internal server error' }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }
