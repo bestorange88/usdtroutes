@@ -101,7 +101,9 @@ export const WalletConnect = ({ onWalletChange, className }: WalletConnectProps)
 
   const getBalance = () => {
     if (activeWallet === "tron") {
-      return tronWallet.balance ? `${tronWallet.balance} TRX` : "0 TRX";
+      const trxBalance = tronWallet.balance ? `${tronWallet.balance} TRX` : "0 TRX";
+      const usdtBalance = tronWallet.usdtBalance ? `${tronWallet.usdtBalance} USDT` : "0 USDT";
+      return `${usdtBalance} / ${trxBalance}`;
     }
     if (evmBalance) {
       const formatted = (Number(evmBalance.value) / Math.pow(10, evmBalance.decimals)).toFixed(4);
