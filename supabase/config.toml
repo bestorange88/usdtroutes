@@ -23,3 +23,6 @@ verify_jwt = false
 
 [functions.scheduler]
 verify_jwt = false
+
+[functions.monitor-deposits]
+verify_jwt = false
