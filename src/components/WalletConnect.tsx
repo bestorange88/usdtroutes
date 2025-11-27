@@ -3,6 +3,7 @@ import { useAccount, useConnect, useDisconnect, useBalance } from "wagmi";
 import { Button } from "./ui/button";
 import { ChainIcon } from "./ChainIcon";
 import { useTronLink } from "@/hooks/useTronLink";
+import { useLanguage } from "@/hooks/useLanguage";
 import { Wallet, ChevronDown, LogOut, Copy, Check, ExternalLink, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +15,7 @@ interface WalletConnectProps {
 }
 
 export const WalletConnect = ({ onWalletChange, className }: WalletConnectProps) => {
+  const { t } = useLanguage();
   const [showDropdown, setShowDropdown] = useState(false);
   const [showWalletMenu, setShowWalletMenu] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -159,7 +161,7 @@ export const WalletConnect = ({ onWalletChange, className }: WalletConnectProps)
                 </a>
               </div>
               <div className="text-sm">
-                <span className="text-muted-foreground">Balance: </span>
+                <span className="text-muted-foreground">{t('balance')}: </span>
                 <span className="font-medium">{getBalance()}</span>
               </div>
             </div>
@@ -168,7 +170,7 @@ export const WalletConnect = ({ onWalletChange, className }: WalletConnectProps)
               className="w-full flex items-center gap-2 px-4 py-3 hover:bg-secondary transition-colors text-destructive"
             >
               <LogOut className="w-4 h-4" />
-              <span>Disconnect</span>
+              <span>{t('disconnect')}</span>
             </button>
           </div>
         )}
@@ -189,12 +191,12 @@ export const WalletConnect = ({ onWalletChange, className }: WalletConnectProps)
         {isConnecting ? (
           <>
             <Loader2 className="w-4 h-4 animate-spin" />
-            Connecting...
+            {t('connecting')}
           </>
         ) : (
           <>
             <Wallet className="w-4 h-4" />
-            Connect Wallet
+            {t('connectWallet')}
             <ChevronDown className="w-4 h-4" />
           </>
         )}
@@ -203,7 +205,7 @@ export const WalletConnect = ({ onWalletChange, className }: WalletConnectProps)
       {showDropdown && (
         <div className="absolute top-full right-0 mt-2 w-80 bg-card border border-border rounded-xl shadow-lg overflow-hidden z-50">
           <div className="p-3 border-b border-border">
-            <span className="text-sm text-muted-foreground">Select Wallet</span>
+            <span className="text-sm text-muted-foreground">{t('selectWallet')}</span>
           </div>
           
           {/* TronLink */}
@@ -218,7 +220,7 @@ export const WalletConnect = ({ onWalletChange, className }: WalletConnectProps)
             <div className="text-left flex-1">
               <div className="font-medium">TronLink</div>
               <div className="text-xs text-muted-foreground">
-                {tronWallet.isInstalled ? "Connect TRON Wallet" : "Install TronLink"}
+                {tronWallet.isInstalled ? t('connectTronWallet') : t('installTronLink')}
               </div>
             </div>
             {tronWallet.isConnecting && <Loader2 className="w-4 h-4 animate-spin" />}
@@ -246,7 +248,7 @@ export const WalletConnect = ({ onWalletChange, className }: WalletConnectProps)
               <div className="text-left flex-1">
                 <div className="font-medium">{connector.name}</div>
                 <div className="text-xs text-muted-foreground">
-                  {connector.name === 'WalletConnect' ? 'Scan with mobile wallet' : 'Connect Ethereum / BSC'}
+                  {connector.name === 'WalletConnect' ? t('scanWithMobile') : t('connectEthBsc')}
                 </div>
               </div>
             </button>

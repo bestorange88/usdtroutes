@@ -4,6 +4,7 @@ import { ChainIcon } from "./ChainIcon";
 import { TokenIcon } from "./TokenIcon";
 import { RouteVisualization } from "./RouteVisualization";
 import { DestinationAddress } from "./DestinationAddress";
+import { useLanguage } from "@/hooks/useLanguage";
 import { ArrowDown, ChevronDown, Wallet, Info, Clock, Percent, AlertTriangle, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { RiskLevel } from "./AddressRiskAlert";
@@ -11,6 +12,7 @@ import type { RiskLevel } from "./AddressRiskAlert";
 type DestinationChain = "ethereum" | "bsc";
 
 export const SwapCard = () => {
+  const { t } = useLanguage();
   const [amount, setAmount] = useState("");
   const [destination, setDestination] = useState<DestinationChain>("ethereum");
   const [showChainSelect, setShowChainSelect] = useState(false);
@@ -40,7 +42,7 @@ export const SwapCard = () => {
       <div className="glass rounded-2xl p-6 shadow-[var(--shadow-card)]">
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-semibold">Cross-Chain Swap</h2>
+          <h2 className="text-xl font-semibold">{t('crossChainSwap')}</h2>
           <Button variant="ghost" size="icon" className="text-muted-foreground">
             <Info className="w-5 h-5" />
           </Button>
@@ -49,8 +51,8 @@ export const SwapCard = () => {
         {/* From Section */}
         <div className="bg-secondary/50 rounded-xl p-4 mb-2">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-sm text-muted-foreground">From</span>
-            <span className="text-sm text-muted-foreground">Balance: 10,000.00</span>
+            <span className="text-sm text-muted-foreground">{t('from')}</span>
+            <span className="text-sm text-muted-foreground">{t('balanceLabel')}: 10,000.00</span>
           </div>
           <div className="flex items-center gap-3">
             <input
@@ -81,7 +83,7 @@ export const SwapCard = () => {
         {/* To Section */}
         <div className="bg-secondary/50 rounded-xl p-4 mt-2 mb-4">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-sm text-muted-foreground">To</span>
+            <span className="text-sm text-muted-foreground">{t('to')}</span>
           </div>
           <div className="flex items-center gap-3">
             <div className="flex-1 text-3xl font-medium text-foreground/80">
@@ -112,7 +114,7 @@ export const SwapCard = () => {
                   >
                     <ChainIcon chain="ethereum" />
                     <div className="text-left">
-                      <div className="font-medium">Ethereum</div>
+                      <div className="font-medium">{t('ethereum')}</div>
                       <div className="text-xs text-muted-foreground">USDC (ERC20)</div>
                     </div>
                   </button>
@@ -125,7 +127,7 @@ export const SwapCard = () => {
                   >
                     <ChainIcon chain="bsc" />
                     <div className="text-left">
-                      <div className="font-medium">BNB Chain</div>
+                      <div className="font-medium">{t('bsc')}</div>
                       <div className="text-xs text-muted-foreground">USDT (BEP20)</div>
                     </div>
                   </button>
@@ -152,16 +154,16 @@ export const SwapCard = () => {
           <div className="flex items-center justify-between text-sm">
             <div className="flex items-center gap-2 text-muted-foreground">
               <Percent className="w-4 h-4" />
-              <span>Total Fee</span>
+              <span>{t('totalFee')}</span>
             </div>
             <span className="text-foreground">{fee} USDT (~0.3%)</span>
           </div>
           <div className="flex items-center justify-between text-sm">
             <div className="flex items-center gap-2 text-muted-foreground">
               <Clock className="w-4 h-4" />
-              <span>Est. Time</span>
+              <span>{t('estTime')}</span>
             </div>
-            <span className="text-foreground">{destination === "ethereum" ? "~5 min" : "~2 min"}</span>
+            <span className="text-foreground">~{destination === "ethereum" ? "5" : "2"} {t('minutes')}</span>
           </div>
         </div>
 
@@ -169,7 +171,7 @@ export const SwapCard = () => {
         {addressRisk?.level === "blocked" && (
           <div className="mb-4 p-3 bg-destructive/10 border border-destructive/20 rounded-lg flex items-center gap-2 text-sm text-destructive">
             <AlertTriangle className="w-4 h-4 flex-shrink-0" />
-            <span>Transaction blocked - destination address is flagged</span>
+            <span>{t('transactionBlockedDesc')}</span>
           </div>
         )}
 
@@ -184,22 +186,22 @@ export const SwapCard = () => {
           {isSwapping ? (
             <>
               <Loader2 className="w-5 h-5 animate-spin" />
-              Processing...
+              {t('processing')}
             </>
           ) : addressRisk?.level === "blocked" ? (
             <>
               <AlertTriangle className="w-5 h-5" />
-              Address Blocked
+              {t('addressBlocked')}
             </>
           ) : !destinationAddress ? (
             <>
               <Wallet className="w-5 h-5" />
-              Enter Destination Address
+              {t('enterDestination')}
             </>
           ) : (
             <>
               <Wallet className="w-5 h-5" />
-              Start Swap
+              {t('startSwap')}
             </>
           )}
         </Button>

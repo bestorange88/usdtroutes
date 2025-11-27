@@ -2,8 +2,11 @@ import { Header } from "@/components/Header";
 import { SwapCard } from "@/components/SwapCard";
 import { Stats } from "@/components/Stats";
 import { Features } from "@/components/Features";
+import { useLanguage } from "@/hooks/useLanguage";
 
 const Index = () => {
+  const { t } = useLanguage();
+
   return (
     <div className="min-h-screen">
       <Header />
@@ -12,11 +15,10 @@ const Index = () => {
         {/* Hero Section */}
         <section className="text-center mb-12">
           <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold mb-4">
-            <span className="text-gradient-primary">Cross-Chain</span> USDT Router
+            <span className="text-gradient-primary">{t('heroTitle').split(' ')[0]}</span> {t('heroTitle').split(' ').slice(1).join(' ')}
           </h1>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto mb-8">
-            Bridge your TRC20 USDT to Ethereum or BNB Chain with optimal routes, 
-            lowest fees, and lightning-fast execution.
+            {t('heroSubtitle')}
           </p>
         </section>
 
@@ -32,7 +34,7 @@ const Index = () => {
 
         {/* Features */}
         <section>
-          <h2 className="text-2xl font-bold text-center mb-8">Why Choose Router?</h2>
+          <h2 className="text-2xl font-bold text-center mb-8">{t('features')}</h2>
           <Features />
         </section>
       </main>
