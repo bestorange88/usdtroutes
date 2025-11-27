@@ -92,7 +92,8 @@ serve(async (req) => {
 });
 
 /**
- * Get transfer estimate from cBridge
+ * Get transfer estimate - uses local calculation for TRON routes (cBridge doesn't support TRON)
+ * and cBridge API for EVM-to-EVM routes
  */
 async function handleEstimate(req: Request, supabase: any) {
   const body: TransferEstimate = await req.json();
@@ -100,45 +101,64 @@ async function handleEstimate(req: Request, supabase: any) {
 
   console.log(`Estimating transfer: ${amount} ${tokenSymbol} from chain ${srcChainId} to ${dstChainId}`);
 
-  // Call cBridge estimateAmt API
-  const estimateUrl = new URL(`${CBRIDGE_GATEWAY}/estimateAmt`);
-  estimateUrl.searchParams.set('src_chain_id', srcChainId.toString());
-  estimateUrl.searchParams.set('dst_chain_id', dstChainId.toString());
-  estimateUrl.searchParams.set('token_symbol', tokenSymbol);
-  estimateUrl.searchParams.set('amt', amount);
-  estimateUrl.searchParams.set('usr_addr', '0x0000000000000000000000000000000000000000');
-  estimateUrl.searchParams.set('slippage_tolerance', (slippageTolerance * 10000).toString());
+  const amountNum = parseFloat(amount) / 1e6; // Convert from smallest unit
+  
+  // Check if this is a TRON route (cBridge doesn't support TRON directly)
+  const isTronRoute = srcChainId === 728126428 || dstChainId === 728126428;
+  
+  let bridgeFee = 0;
+  let percFee = 0;
+  let maxSlippage = slippageTolerance * 10000;
+  let bridgeRate = '1.0';
+  
+  if (!isTronRoute) {
+    // Try cBridge API for EVM-to-EVM routes
+    try {
+      const estimateUrl = new URL(`${CBRIDGE_GATEWAY}/estimateAmt`);
+      estimateUrl.searchParams.set('src_chain_id', srcChainId.toString());
+      estimateUrl.searchParams.set('dst_chain_id', dstChainId.toString());
+      estimateUrl.searchParams.set('token_symbol', tokenSymbol);
+      estimateUrl.searchParams.set('amt', amount);
+      estimateUrl.searchParams.set('usr_addr', '0x0000000000000000000000000000000000000000');
+      estimateUrl.searchParams.set('slippage_tolerance', (slippageTolerance * 10000).toString());
 
-  const response = await fetch(estimateUrl.toString());
-  const data = await response.json();
+      const response = await fetch(estimateUrl.toString());
+      const data = await response.json();
 
-  if (data.err) {
-    console.error('cBridge estimate error:', data.err);
-    return new Response(
-      JSON.stringify({ error: data.err.msg || 'Failed to get estimate' }),
-      { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+      if (!data.err) {
+        bridgeFee = data.base_fee ? parseFloat(data.base_fee) / 1e6 : 0;
+        percFee = data.perc_fee ? parseFloat(data.perc_fee) / 1e6 : 0;
+        maxSlippage = data.max_slippage || maxSlippage;
+        bridgeRate = data.bridge_rate || bridgeRate;
+      } else {
+        console.log('cBridge API returned error, using local calculation:', data.err);
+      }
+    } catch (error) {
+      console.log('cBridge API call failed, using local calculation:', error);
+    }
+  } else {
+    // For TRON routes, use estimated bridge fee (typically 0.1% - 0.5%)
+    // Using 0.3% as reasonable estimate for cross-chain transfers
+    bridgeFee = amountNum * 0.003;
+    console.log(`TRON route detected, using local bridge fee calculation: ${bridgeFee}`);
   }
 
-  // Calculate platform fee
-  const amountNum = parseFloat(amount) / 1e6; // Convert from smallest unit
+  // Calculate platform fee (3%)
   const platformFee = amountNum * PLATFORM_FEE_RATE;
-  const bridgeFee = data.base_fee ? parseFloat(data.base_fee) / 1e6 : 0;
-  const percFee = data.perc_fee ? parseFloat(data.perc_fee) / 1e6 : 0;
   
   const totalFee = platformFee + bridgeFee + percFee;
-  const estimatedReceived = data.estimated_receive_amt ? parseFloat(data.estimated_receive_amt) / 1e6 : amountNum - totalFee;
+  const estimatedReceived = amountNum - totalFee;
 
   const result = {
-    estimatedReceiveAmt: estimatedReceived.toFixed(6),
+    estimatedReceiveAmt: Math.max(0, estimatedReceived).toFixed(6),
     baseFee: bridgeFee.toFixed(6),
     percFee: percFee.toFixed(6),
     platformFee: platformFee.toFixed(6),
     platformFeeRate: PLATFORM_FEE_RATE,
     platformFeeAddress: PLATFORM_FEE_ADDRESS,
     totalFee: totalFee.toFixed(6),
-    maxSlippage: data.max_slippage || slippageTolerance * 10000,
-    bridgeRate: data.bridge_rate || '1.0',
+    maxSlippage,
+    bridgeRate,
     srcChainId,
     dstChainId,
   };
