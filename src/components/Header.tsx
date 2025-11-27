@@ -1,9 +1,10 @@
 import { Link } from "react-router-dom";
 import { Button } from "./ui/button";
-import { Menu, History } from "lucide-react";
+import { Menu, History, Smartphone } from "lucide-react";
 import { WalletConnect } from "./WalletConnect";
 import { LanguageToggle } from "./LanguageToggle";
 import { useLanguage } from "@/hooks/useLanguage";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 type WalletInfo = { type: "tron" | "evm" | null; address: string | null; chain: string };
 
@@ -13,6 +14,7 @@ interface HeaderProps {
 
 export const Header = ({ onWalletChange }: HeaderProps) => {
   const { t } = useLanguage();
+  const isMobile = useIsMobile();
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 glass">
@@ -28,6 +30,10 @@ export const Header = ({ onWalletChange }: HeaderProps) => {
 
         <nav className="hidden md:flex items-center gap-6">
           <Link to="/" className="text-sm text-foreground hover:text-primary transition-colors">{t('swap')}</Link>
+          <Link to="/mobile" className="text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1">
+            <Smartphone className="w-4 h-4" />
+            {t('mobileSwap')}
+          </Link>
           <Link to="/history" className="text-sm text-muted-foreground hover:text-foreground transition-colors">{t('history')}</Link>
           <a href="#" className="text-sm text-muted-foreground hover:text-foreground transition-colors">{t('docs')}</a>
         </nav>
