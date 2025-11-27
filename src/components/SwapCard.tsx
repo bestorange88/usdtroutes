@@ -3,8 +3,10 @@ import { Button } from "./ui/button";
 import { ChainIcon } from "./ChainIcon";
 import { TokenIcon } from "./TokenIcon";
 import { RouteVisualization } from "./RouteVisualization";
-import { ArrowDown, ChevronDown, Wallet, Info, Clock, Percent } from "lucide-react";
+import { DestinationAddress } from "./DestinationAddress";
+import { ArrowDown, ChevronDown, Wallet, Info, Clock, Percent, AlertTriangle, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { RiskLevel } from "./AddressRiskAlert";
 
 type DestinationChain = "ethereum" | "bsc";
 
@@ -12,9 +14,26 @@ export const SwapCard = () => {
   const [amount, setAmount] = useState("");
   const [destination, setDestination] = useState<DestinationChain>("ethereum");
   const [showChainSelect, setShowChainSelect] = useState(false);
+  const [destinationAddress, setDestinationAddress] = useState("");
+  const [addressRisk, setAddressRisk] = useState<{ level: RiskLevel; canProceed: boolean } | null>(null);
+  const [isSwapping, setIsSwapping] = useState(false);
 
   const estimatedOutput = amount ? (parseFloat(amount) * 0.997).toFixed(2) : "0.00";
   const fee = amount ? (parseFloat(amount) * 0.003).toFixed(4) : "0.00";
+
+  const handleRiskCheck = (level: RiskLevel, canProceed: boolean) => {
+    setAddressRisk({ level, canProceed });
+  };
+
+  const canSwap = amount && parseFloat(amount) > 0 && destinationAddress && addressRisk?.canProceed !== false;
+
+  const handleSwap = async () => {
+    if (!canSwap) return;
+    setIsSwapping(true);
+    // Mock swap - in production this would call the backend API
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    setIsSwapping(false);
+  };
 
   return (
     <div className="w-full max-w-lg mx-auto">
@@ -119,6 +138,15 @@ export const SwapCard = () => {
         {/* Route Visualization */}
         <RouteVisualization route={destination} className="mb-4" />
 
+        {/* Destination Address */}
+        <DestinationAddress
+          chain={destination}
+          value={destinationAddress}
+          onChange={setDestinationAddress}
+          onRiskCheck={handleRiskCheck}
+          className="mb-4"
+        />
+
         {/* Info Row */}
         <div className="space-y-2 mb-6">
           <div className="flex items-center justify-between text-sm">
@@ -137,10 +165,43 @@ export const SwapCard = () => {
           </div>
         </div>
 
+        {/* Risk Warning */}
+        {addressRisk?.level === "blocked" && (
+          <div className="mb-4 p-3 bg-destructive/10 border border-destructive/20 rounded-lg flex items-center gap-2 text-sm text-destructive">
+            <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+            <span>Transaction blocked - destination address is flagged</span>
+          </div>
+        )}
+
         {/* CTA Button */}
-        <Button variant="gradient" size="xl" className="w-full">
-          <Wallet className="w-5 h-5" />
-          Connect Wallet
+        <Button 
+          variant="gradient" 
+          size="xl" 
+          className="w-full"
+          disabled={!canSwap || isSwapping}
+          onClick={handleSwap}
+        >
+          {isSwapping ? (
+            <>
+              <Loader2 className="w-5 h-5 animate-spin" />
+              Processing...
+            </>
+          ) : addressRisk?.level === "blocked" ? (
+            <>
+              <AlertTriangle className="w-5 h-5" />
+              Address Blocked
+            </>
+          ) : !destinationAddress ? (
+            <>
+              <Wallet className="w-5 h-5" />
+              Enter Destination Address
+            </>
+          ) : (
+            <>
+              <Wallet className="w-5 h-5" />
+              Start Swap
+            </>
+          )}
         </Button>
       </div>
     </div>

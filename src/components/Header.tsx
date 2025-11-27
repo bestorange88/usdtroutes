@@ -1,5 +1,6 @@
 import { Button } from "./ui/button";
-import { Wallet, Menu } from "lucide-react";
+import { Menu, History } from "lucide-react";
+import { WalletConnect } from "./WalletConnect";
 
 export const Header = () => {
   return (
@@ -14,15 +15,15 @@ export const Header = () => {
 
         <nav className="hidden md:flex items-center gap-6">
           <a href="#" className="text-sm text-foreground hover:text-primary transition-colors">Swap</a>
-          <a href="#" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Routes</a>
+          <a href="#" className="text-sm text-muted-foreground hover:text-foreground transition-colors">History</a>
           <a href="#" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Docs</a>
         </nav>
 
         <div className="flex items-center gap-3">
-          <Button variant="glass" size="sm" className="hidden sm:flex">
-            <Wallet className="w-4 h-4" />
-            Connect
+          <Button variant="ghost" size="icon" className="hidden sm:flex text-muted-foreground hover:text-foreground">
+            <History className="w-5 h-5" />
           </Button>
+          <WalletConnect className="hidden sm:block" />
           <Button variant="ghost" size="icon" className="md:hidden">
             <Menu className="w-5 h-5" />
           </Button>
