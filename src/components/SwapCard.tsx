@@ -31,8 +31,13 @@ export const SwapCard = ({ walletAddress }: SwapCardProps) => {
 
   const { order, steps } = useOrderTracking(currentOrderId);
 
-  const estimatedOutput = amount ? (parseFloat(amount) * 0.997).toFixed(2) : "0.00";
-  const fee = amount ? (parseFloat(amount) * 0.003).toFixed(4) : "0.00";
+  // Fee calculations
+  const platformFeeRate = 0.03; // 3% platform fee
+  const bridgeFeeRate = 0.003; // 0.3% bridge/swap fee
+  const platformFee = amount ? (parseFloat(amount) * platformFeeRate).toFixed(4) : "0.00";
+  const bridgeFee = amount ? (parseFloat(amount) * bridgeFeeRate).toFixed(4) : "0.00";
+  const totalFeeRate = platformFeeRate + bridgeFeeRate;
+  const estimatedOutput = amount ? (parseFloat(amount) * (1 - totalFeeRate)).toFixed(2) : "0.00";
 
   const handleRiskCheck = (level: RiskLevel, canProceed: boolean) => {
     setAddressRisk({ level, canProceed });
@@ -219,9 +224,23 @@ export const SwapCard = ({ walletAddress }: SwapCardProps) => {
           <div className="flex items-center justify-between text-sm">
             <div className="flex items-center gap-2 text-muted-foreground">
               <Percent className="w-4 h-4" />
+              <span>{t('platformFee')}</span>
+            </div>
+            <span className="text-foreground">{platformFee} USDT (3%)</span>
+          </div>
+          <div className="flex items-center justify-between text-sm">
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <Percent className="w-4 h-4" />
+              <span>{t('bridgeFee')}</span>
+            </div>
+            <span className="text-foreground">{bridgeFee} USDT (0.3%)</span>
+          </div>
+          <div className="flex items-center justify-between text-sm border-t border-border pt-2">
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <Percent className="w-4 h-4" />
               <span>{t('totalFee')}</span>
             </div>
-            <span className="text-foreground">{fee} USDT (~0.3%)</span>
+            <span className="text-foreground font-medium">{(parseFloat(platformFee) + parseFloat(bridgeFee)).toFixed(4)} USDT (3.3%)</span>
           </div>
           <div className="flex items-center justify-between text-sm">
             <div className="flex items-center gap-2 text-muted-foreground">

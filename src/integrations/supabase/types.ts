@@ -109,6 +109,9 @@ export type Database = {
           fee: number | null
           final_tx_hash: string | null
           id: string
+          platform_fee: number | null
+          platform_fee_address: string | null
+          platform_fee_rate: number | null
           risk_level: string | null
           risk_score: number | null
           source_chain: Database["public"]["Enums"]["chain_type"]
@@ -132,6 +135,9 @@ export type Database = {
           fee?: number | null
           final_tx_hash?: string | null
           id?: string
+          platform_fee?: number | null
+          platform_fee_address?: string | null
+          platform_fee_rate?: number | null
           risk_level?: string | null
           risk_score?: number | null
           source_chain?: Database["public"]["Enums"]["chain_type"]
@@ -155,6 +161,9 @@ export type Database = {
           fee?: number | null
           final_tx_hash?: string | null
           id?: string
+          platform_fee?: number | null
+          platform_fee_address?: string | null
+          platform_fee_rate?: number | null
           risk_level?: string | null
           risk_score?: number | null
           source_chain?: Database["public"]["Enums"]["chain_type"]
