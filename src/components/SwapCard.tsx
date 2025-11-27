@@ -275,7 +275,13 @@ export const SwapCard = ({ walletAddress }: SwapCardProps) => {
         </div>
 
         {/* Route Visualization */}
-        <RouteVisualization route={destination} className="mb-4" />
+        <RouteVisualization 
+          route={destination} 
+          routeHops={fees.netAmount > 0 ? undefined : undefined}
+          estimatedTime={fees.netAmount > 0 ? (destination === "ethereum" ? 8 : 3) : undefined}
+          intermediaryChain={destination === "ethereum" ? "bsc" : null}
+          className="mb-4" 
+        />
 
         {/* Destination Address */}
         <DestinationAddress
