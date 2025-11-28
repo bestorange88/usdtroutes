@@ -3,10 +3,10 @@ export type Language = 'zh' | 'en';
 export const translations: Record<string, Record<string, string>> = {
   zh: {
     // Header
+    home: '首页',
     swap: '兑换',
-    mobileSwap: '移动端',
+    flashSwap: '闪兑',
     history: '历史记录',
-    docs: '文档',
     connectWallet: '连接钱包',
     connecting: '连接中...',
     disconnect: '断开连接',
@@ -171,10 +171,10 @@ export const translations: Record<string, Record<string, string>> = {
   },
   en: {
     // Header
+    home: 'Home',
     swap: 'Swap',
-    mobileSwap: 'Mobile',
+    flashSwap: 'Flash Swap',
     history: 'History',
-    docs: 'Docs',
     connectWallet: 'Connect Wallet',
     connecting: 'Connecting...',
     disconnect: 'Disconnect',
