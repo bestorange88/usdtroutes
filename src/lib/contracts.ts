@@ -9,10 +9,10 @@ export const CONTRACT_ADDRESSES = {
   },
   // BSC Mainnet
   bsc: {
-    bscRouter: '0x0000000000000000000000000000000000000000', // TODO: Deploy and update
+    bscRouter: '0x3ef6404dbf6f536329ea500b7d0ef5524e390027', // Deployed BscRouterV3
     usdt: '0x55d398326f99059fF775485246999027B3197955',
     wbnb: '0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c',
-    pancakeRouter: '0x13f4EA83D0bd40E75C8222255bc855a974568Dd4',
+    pancakeRouter: '0x10ED43C718714eb63d5aA57B78B54704E256024E', // PancakeSwap V2 Router
   },
 };
 
@@ -180,29 +180,87 @@ export const ETH_ROUTER_ABI = [
   },
 ] as const;
 
-// BscRouter ABI
+// BscRouterV3 ABI - Deployed contract at 0x3ef6404dbf6f536329ea500b7d0ef5524e390027
 export const BSC_ROUTER_ABI = [
   {
     inputs: [
       { name: 'recipient', type: 'address' },
       { name: 'amountIn', type: 'uint256' },
       { name: 'amountOutMin', type: 'uint256' },
-      { name: 'orderId', type: 'bytes32' },
     ],
-    name: 'swapUsdtToBnb',
+    name: 'swapUsdtToBnbAndSend',
     outputs: [{ name: 'bnbOut', type: 'uint256' }],
     stateMutability: 'nonpayable',
     type: 'function',
   },
   {
     inputs: [
-      { name: 'amountIn', type: 'uint256' },
-      { name: 'currentPrice', type: 'uint256' },
+      { name: 'recipient', type: 'address' },
+      { name: 'amount', type: 'uint256' },
     ],
-    name: 'calculateMinBnbOutput',
-    outputs: [{ name: '', type: 'uint256' }],
+    name: 'sendBnb',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'USDT',
+    outputs: [{ name: '', type: 'address' }],
     stateMutability: 'view',
     type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'WBNB',
+    outputs: [{ name: '', type: 'address' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'PANCAKE_ROUTER',
+    outputs: [{ name: '', type: 'address' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'owner',
+    outputs: [{ name: '', type: 'address' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'relayer',
+    outputs: [{ name: '', type: 'address' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [{ name: '_relayer', type: 'address' }],
+    name: 'setRelayer',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [{ name: '_owner', type: 'address' }],
+    name: 'setOwner',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      { indexed: true, name: 'recipient', type: 'address' },
+      { indexed: false, name: 'usdtIn', type: 'uint256' },
+      { indexed: false, name: 'bnbOut', type: 'uint256' },
+    ],
+    name: 'SwapUsdtToBnb',
+    type: 'event',
   },
 ] as const;
 
