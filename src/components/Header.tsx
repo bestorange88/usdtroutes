@@ -6,6 +6,7 @@ import { Menu, History, Smartphone, Home, Zap, Shield, BookOpen } from "lucide-r
 import { WalletConnect } from "./WalletConnect";
 import { LanguageToggle } from "./LanguageToggle";
 import { useLanguage } from "@/hooks/useLanguage";
+import logoImage from "@/assets/logo.png";
 
 type WalletInfo = { type: "tron" | "evm" | null; address: string | null; chain: string };
 
@@ -22,10 +23,8 @@ export const Header = ({ onWalletChange }: HeaderProps) => {
       <div className="container mx-auto px-3 sm:px-4 h-14 sm:h-16 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Link to="/" className="flex items-center gap-2">
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center">
-              <span className="text-primary-foreground font-bold text-base sm:text-lg">R</span>
-            </div>
-            <span className="font-bold text-lg sm:text-xl">Router</span>
+            <img src={logoImage} alt="Logo" className="w-8 h-8 sm:w-9 sm:h-9" />
+            <span className="font-bold text-lg sm:text-xl">陈氏</span>
           </Link>
         </div>
 
@@ -71,10 +70,8 @@ export const Header = ({ onWalletChange }: HeaderProps) => {
                 {/* Header */}
                 <div className="flex items-center justify-between p-4 border-b border-border">
                   <div className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center">
-                      <span className="text-primary-foreground font-bold text-sm">R</span>
-                    </div>
-                    <span className="font-bold">Router</span>
+                    <img src={logoImage} alt="Logo" className="w-7 h-7" />
+                    <span className="font-bold">陈氏</span>
                   </div>
                 </div>
 
