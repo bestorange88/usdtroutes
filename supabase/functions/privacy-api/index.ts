@@ -1,17 +1,21 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { ethers } from "https://esm.sh/ethers@6.9.0";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-// Private RPC providers (placeholders - replace with actual endpoints in production)
-const PRIVATE_RPC_PROVIDERS = {
+// Private RPC providers for MEV protection
+const PRIVATE_RPC_PROVIDERS: Record<string, string> = {
   auto: 'https://rpc.flashbots.net',
   flashbots: 'https://rpc.flashbots.net',
   mev_blocker: 'https://rpc.mevblocker.io',
 };
+
+// Public RPC for gas estimation (don't use private RPC for read operations)
+const PUBLIC_ETH_RPC = 'https://eth.llamarpc.com';
 
 interface PrivacySettings {
   enabled: boolean;
@@ -29,6 +33,106 @@ interface EthTransferRequest {
 // Validate ETH address
 function isValidEthAddress(address: string): boolean {
   return /^0x[a-fA-F0-9]{40}$/.test(address);
+}
+
+// Send ETH via private RPC
+async function sendPrivateTransaction(
+  recipient: string,
+  amountEth: string,
+  provider: string,
+  maxGasIncreasePercent: number
+): Promise<{ txHash: string; success: boolean; error?: string }> {
+  const relayerPrivateKey = Deno.env.get('RELAYER_PRIVATE_KEY');
+  
+  if (!relayerPrivateKey) {
+    console.error('RELAYER_PRIVATE_KEY not configured');
+    return { txHash: '', success: false, error: 'Relayer not configured' };
+  }
+
+  try {
+    // Use public RPC for gas estimation
+    const publicProvider = new ethers.JsonRpcProvider(PUBLIC_ETH_RPC);
+    
+    // Get private RPC URL
+    const privateRpcUrl = PRIVATE_RPC_PROVIDERS[provider] || PRIVATE_RPC_PROVIDERS.auto;
+    const privateProvider = new ethers.JsonRpcProvider(privateRpcUrl);
+    
+    // Create wallet
+    const wallet = new ethers.Wallet(relayerPrivateKey);
+    const walletWithPublicProvider = wallet.connect(publicProvider);
+    const walletWithPrivateProvider = wallet.connect(privateProvider);
+    
+    console.log(`Sending private transaction from ${wallet.address} to ${recipient}`);
+    console.log(`Amount: ${amountEth} ETH, Provider: ${provider}, RPC: ${privateRpcUrl}`);
+    
+    // Get current gas price from public RPC
+    const feeData = await publicProvider.getFeeData();
+    const baseGasPrice = feeData.gasPrice || ethers.parseUnits('20', 'gwei');
+    
+    // Apply max gas increase
+    const multiplier = BigInt(100 + maxGasIncreasePercent);
+    const adjustedGasPrice = (baseGasPrice * multiplier) / BigInt(100);
+    
+    console.log(`Base gas price: ${ethers.formatUnits(baseGasPrice, 'gwei')} gwei`);
+    console.log(`Adjusted gas price (${maxGasIncreasePercent}% increase): ${ethers.formatUnits(adjustedGasPrice, 'gwei')} gwei`);
+    
+    // Get nonce
+    const nonce = await publicProvider.getTransactionCount(wallet.address);
+    
+    // Parse amount
+    const amountWei = ethers.parseEther(amountEth);
+    
+    // Check balance
+    const balance = await publicProvider.getBalance(wallet.address);
+    const estimatedGas = BigInt(21000); // Standard ETH transfer gas
+    const totalCost = amountWei + (estimatedGas * adjustedGasPrice);
+    
+    if (balance < totalCost) {
+      console.error(`Insufficient balance. Have: ${ethers.formatEther(balance)} ETH, Need: ${ethers.formatEther(totalCost)} ETH`);
+      return { 
+        txHash: '', 
+        success: false, 
+        error: `Insufficient relayer balance. Need ${ethers.formatEther(totalCost)} ETH` 
+      };
+    }
+    
+    // Build transaction
+    const tx = {
+      to: recipient,
+      value: amountWei,
+      gasLimit: estimatedGas,
+      gasPrice: adjustedGasPrice,
+      nonce: nonce,
+      chainId: 1, // Ethereum mainnet
+    };
+    
+    console.log('Transaction built:', {
+      to: tx.to,
+      value: ethers.formatEther(tx.value),
+      gasLimit: tx.gasLimit.toString(),
+      gasPrice: ethers.formatUnits(tx.gasPrice, 'gwei'),
+      nonce: tx.nonce,
+    });
+    
+    // Sign and send via private RPC
+    const signedTx = await walletWithPublicProvider.signTransaction(tx);
+    console.log('Transaction signed, sending via private RPC...');
+    
+    // Send raw transaction to private RPC
+    const txHash = await privateProvider.send('eth_sendRawTransaction', [signedTx]);
+    
+    console.log(`Transaction sent successfully! Hash: ${txHash}`);
+    
+    return { txHash, success: true };
+    
+  } catch (error) {
+    console.error('Error sending private transaction:', error);
+    return { 
+      txHash: '', 
+      success: false, 
+      error: error instanceof Error ? error.message : 'Unknown error' 
+    };
+  }
 }
 
 serve(async (req) => {
@@ -166,6 +270,7 @@ serve(async (req) => {
 
       const usePrivateRelay = settings?.enabled ?? false;
       const provider = settings?.provider ?? 'auto';
+      const maxGasIncreasePercent = settings?.max_gas_increase_percent ?? 10;
 
       // Create transfer record
       const { data: transfer, error: insertError } = await supabase
@@ -185,39 +290,65 @@ serve(async (req) => {
 
       console.log(`Privacy ETH transfer created: ${transfer.id}, amount=${amount} ETH, to=${recipient}, private=${usePrivateRelay}`);
 
-      // In production, this would:
-      // 1. Get the relayer wallet
-      // 2. Construct the transaction
-      // 3. Send via private RPC if enabled
-      // For now, we simulate the process
+      // Send the transaction
+      let txResult: { txHash: string; success: boolean; error?: string };
 
-      // Simulate sending (in production, this would use actual RPC)
-      const simulatedTxHash = `0x${Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join('')}`;
+      if (usePrivateRelay) {
+        // Send via private RPC (Flashbots/MEV Blocker)
+        console.log('Sending via private relay...');
+        txResult = await sendPrivateTransaction(recipient, amountEth, provider, maxGasIncreasePercent);
+      } else {
+        // Send via public RPC (still from relayer wallet)
+        console.log('Sending via public RPC...');
+        txResult = await sendPrivateTransaction(recipient, amountEth, 'public', maxGasIncreasePercent);
+      }
 
-      // Update status to sent
-      await supabase
-        .from('privacy_eth_transfers')
-        .update({
-          status: 'sent',
-          tx_hash: simulatedTxHash,
-        })
-        .eq('id', transfer.id);
-
-      return new Response(
-        JSON.stringify({
-          success: true,
-          transfer: {
-            id: transfer.id,
-            recipient,
-            amountEth: amount.toString(),
-            txHash: simulatedTxHash,
+      // Update transfer status
+      if (txResult.success) {
+        await supabase
+          .from('privacy_eth_transfers')
+          .update({
             status: 'sent',
-            viaPrivateRelay: usePrivateRelay,
-            provider: usePrivateRelay ? provider : null,
-          },
-        }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+            tx_hash: txResult.txHash,
+          })
+          .eq('id', transfer.id);
+
+        return new Response(
+          JSON.stringify({
+            success: true,
+            transfer: {
+              id: transfer.id,
+              recipient,
+              amountEth: amount.toString(),
+              txHash: txResult.txHash,
+              status: 'sent',
+              viaPrivateRelay: usePrivateRelay,
+              provider: usePrivateRelay ? provider : null,
+            },
+          }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      } else {
+        await supabase
+          .from('privacy_eth_transfers')
+          .update({
+            status: 'failed',
+            error_message: txResult.error,
+          })
+          .eq('id', transfer.id);
+
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: txResult.error,
+            transfer: {
+              id: transfer.id,
+              status: 'failed',
+            },
+          }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
     }
 
     // GET /privacy-api/history?walletAddress=0x...
@@ -249,6 +380,7 @@ serve(async (req) => {
         status: t.status,
         viaPrivateRelay: t.via_private_relay,
         note: t.note,
+        errorMessage: t.error_message,
       }));
 
       return new Response(
@@ -274,6 +406,38 @@ serve(async (req) => {
         }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
+    }
+
+    // GET /privacy-api/relayer-info - Get relayer wallet info (for debugging)
+    if (req.method === 'GET' && action === 'relayer-info') {
+      const relayerPrivateKey = Deno.env.get('RELAYER_PRIVATE_KEY');
+      
+      if (!relayerPrivateKey) {
+        return new Response(
+          JSON.stringify({ configured: false }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      try {
+        const wallet = new ethers.Wallet(relayerPrivateKey);
+        const provider = new ethers.JsonRpcProvider(PUBLIC_ETH_RPC);
+        const balance = await provider.getBalance(wallet.address);
+        
+        return new Response(
+          JSON.stringify({
+            configured: true,
+            address: wallet.address,
+            balance: ethers.formatEther(balance),
+          }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      } catch (error) {
+        return new Response(
+          JSON.stringify({ configured: false, error: 'Invalid private key' }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
     }
 
     return new Response(
