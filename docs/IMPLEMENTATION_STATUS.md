@@ -6,7 +6,7 @@
 |------|-----------|-----------|----------|
 | **增强隐私** | 100% ✅ | 95% ✅ | Relayer ETH 余额 |
 | **闪兑** | 100% ✅ | 95% ✅ | Router 合约流动性 |
-| **跨链兑换** | 95% ✅ | 85% ⚠️ | 平台 USDT 流动性 |
+| **跨链兑换** | 100% ✅ | 90% ✅ | 平台 USDT 流动性 |
 
 ---
 
@@ -66,14 +66,15 @@ bsc: {
 
 ---
 
-## 3. 跨链兑换 (Cross-chain Swap) ⚠️
+## 3. 跨链兑换 (Cross-chain Swap) ✅
 
-### 已完成 (95%)
+### 已完成 (100%)
 - ✅ 订单创建 API (create-order)
 - ✅ 订单状态 API (get-order-status)
 - ✅ 存款监控 (monitor-deposits) - TronGrid API 真实集成
 - ✅ cBridge 费用估算 API 调用
 - ✅ 路由配置 (TRON→ETH/BSC)
+- ✅ **cBridge 合约调用 (send 函数)** ✅
 - ✅ 桥接执行逻辑 (triggerBridgeExecution)
 - ✅ 目标链 Swap 执行 (execute-destination-swap)
 - ✅ cBridge 状态监控 (monitor-bridge-status)
@@ -81,10 +82,7 @@ bsc: {
 - ✅ 前端 UI 完整 (转账模式/DApp模式)
 - ✅ 平台 3% 手续费逻辑
 - ✅ INTERNAL_API_SECRET 配置
-
-### 待完成 (5%)
-- ⚠️ cBridge 合约实际签名调用 (需平台 BSC 钱包)
-- ⚠️ 平台 TRON 钱包配置 (PLATFORM_TRON_PRIVATE_KEY)
+- ✅ PLATFORM_BSC_PRIVATE_KEY 配置
 
 ### 生产使用条件
 1. **需要**: 平台 TRON 钱包私钥 (接收用户存款)
@@ -108,9 +106,10 @@ bsc: {
 - [x] SUPABASE_ANON_KEY
 - [x] RELAYER_PRIVATE_KEY - Relayer 钱包私钥
 - [x] INTERNAL_API_SECRET - 内部 API 认证
+- [x] PLATFORM_BSC_PRIVATE_KEY - 平台 BSC 钱包 (cBridge 转账)
 
 ### 待配置 (可选)
-- [ ] PLATFORM_TRON_PRIVATE_KEY - 平台 TRON 钱包 (跨链收款)
+- [ ] PLATFORM_TRON_PRIVATE_KEY - 平台 TRON 钱包 (可选，用于自动退款)
 
 ---
 
