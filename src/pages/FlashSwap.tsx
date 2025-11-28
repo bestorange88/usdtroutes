@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Zap, ArrowRight, Info, RefreshCw, Loader2 } from "lucide-react";
+import { ArrowLeft, Zap, ArrowRight, Info, RefreshCw, Loader2, ExternalLink, CheckCircle } from "lucide-react";
 import { Header } from "@/components/Header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,9 @@ import { useLanguage } from "@/hooks/useLanguage";
 import { TokenIcon } from "@/components/TokenIcon";
 import { ChainIcon } from "@/components/ChainIcon";
 import { useFlashSwapQuote } from "@/hooks/useFlashSwapQuote";
+import { useFlashSwapContract, useTokenBalance } from "@/hooks/useFlashSwapContract";
 import { useToast } from "@/hooks/use-toast";
+import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -56,9 +58,22 @@ const FlashSwap = () => {
   const [wallet, setWallet] = useState<WalletInfo>({ type: null, address: null, chain: "" });
   const [selectedPair, setSelectedPair] = useState<string>(SWAP_PAIRS[0].id);
   const [amount, setAmount] = useState("");
-  const [isSwapping, setIsSwapping] = useState(false);
+  const [completedTxHash, setCompletedTxHash] = useState<string | null>(null);
 
   const currentPair = SWAP_PAIRS.find(p => p.id === selectedPair) || SWAP_PAIRS[0];
+  
+  // Contract hooks
+  const { 
+    isSwapping, 
+    executeSwap, 
+    isCorrectChain, 
+    switchToChain,
+    txHash,
+    error: contractError,
+  } = useFlashSwapContract();
+  
+  // Token balance
+  const { balance: tokenBalance } = useTokenBalance(currentPair.chainKey);
   
   // Fetch real-time quote
   const { quote, isLoading, error, prices, refetch } = useFlashSwapQuote(
@@ -102,42 +117,57 @@ const FlashSwap = () => {
     }
 
     // Check if wallet is on correct chain
-    const isCorrectChain = (currentPair.chainKey === 'ethereum' && wallet.chain === 'ethereum') ||
-                          (currentPair.chainKey === 'bsc' && wallet.chain === 'bsc');
+    const onCorrectChain = isCorrectChain(currentPair.chainKey);
 
-    if (!isCorrectChain) {
-      toast({
-        title: translations[language].wrongNetwork,
-        description: translations[language].switchNetwork.replace('{chain}', 
-          currentPair.chainKey === 'ethereum' ? 'Ethereum' : 'BSC'
-        ),
-        variant: "destructive",
-      });
-      return;
+    if (!onCorrectChain) {
+      try {
+        await switchToChain(currentPair.chainKey);
+        toast({
+          title: language === 'zh' ? '已切换网络' : 'Network Switched',
+          description: language === 'zh' ? '请再次点击兑换' : 'Please click swap again',
+        });
+        return;
+      } catch (err) {
+        toast({
+          title: translations[language].wrongNetwork,
+          description: translations[language].switchNetwork.replace('{chain}', 
+            currentPair.chainKey === 'ethereum' ? 'Ethereum' : 'BSC'
+          ),
+          variant: "destructive",
+        });
+        return;
+      }
     }
 
-    setIsSwapping(true);
-    
     try {
-      // TODO: Implement actual contract interaction via wagmi
-      // This would involve:
-      // 1. Approve token spending
-      // 2. Call Router contract's swap function
-      
-      await new Promise(resolve => setTimeout(resolve, 2000)); // Simulate
+      // Calculate minimum output with slippage
+      const minOutput = formatOutputAmount();
+      const minOutputWithSlippage = (parseFloat(minOutput) * 0.995).toFixed(8); // 0.5% slippage
+
+      // Execute real contract swap
+      const result = await executeSwap({
+        chain: currentPair.chainKey,
+        amount: amount,
+        minAmountOut: minOutputWithSlippage,
+        recipient: wallet.address,
+      });
+
+      setCompletedTxHash(result.txHash);
       
       toast({
         title: translations[language].swapSuccess,
         description: `${amount} ${currentPair.fromToken} → ${formatOutputAmount()} ${currentPair.toToken}`,
       });
+      
+      // Reset form
+      setAmount("");
     } catch (err) {
       console.error('Swap error:', err);
       toast({
         title: translations[language].swapFailed,
+        description: err instanceof Error ? err.message : 'Unknown error',
         variant: "destructive",
       });
-    } finally {
-      setIsSwapping(false);
     }
   };
 
