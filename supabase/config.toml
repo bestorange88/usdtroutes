@@ -21,8 +21,11 @@ verify_jwt = false
 [functions.process-refund]
 verify_jwt = false
 
-[functions.scheduler]
+[functions.flash-swap-quote]
 verify_jwt = false
 
 [functions.monitor-deposits]
+verify_jwt = false
+
+[functions.scheduler]
 verify_jwt = false
