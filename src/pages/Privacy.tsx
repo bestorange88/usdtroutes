@@ -85,6 +85,9 @@ const Privacy = () => {
   // History state
   const [transfers, setTransfers] = useState<PrivacyTransfer[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  
+  // Relayer info state
+  const [relayerInfo, setRelayerInfo] = useState<{ configured: boolean; address?: string; balance?: string } | null>(null);
 
   const translations = {
     zh: {
@@ -189,13 +192,29 @@ const Privacy = () => {
 
   const t = translations[language];
 
-  // Load settings
+  // Load settings and relayer info
   useEffect(() => {
+    loadRelayerInfo();
     if (wallet.address) {
       loadSettings();
       loadHistory();
     }
   }, [wallet.address]);
+
+  const loadRelayerInfo = async () => {
+    try {
+      const response = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/privacy-api/relayer-info`,
+        { method: 'GET' }
+      );
+      if (response.ok) {
+        const data = await response.json();
+        setRelayerInfo(data);
+      }
+    } catch (error) {
+      console.error('Error loading relayer info:', error);
+    }
+  };
 
   const loadSettings = async () => {
     if (!wallet.address) return;
@@ -406,6 +425,36 @@ const Privacy = () => {
           {/* Settings Tab */}
           {activeTab === 'settings' && (
             <div className="space-y-6">
+              {/* Relayer Status */}
+              <Card className={relayerInfo?.configured ? "border-green-500/20 bg-green-500/5" : "border-yellow-500/20 bg-yellow-500/5"}>
+                <CardContent className="pt-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      {relayerInfo?.configured ? (
+                        <CheckCircle className="w-5 h-5 text-green-500" />
+                      ) : (
+                        <Clock className="w-5 h-5 text-yellow-500" />
+                      )}
+                      <div>
+                        <p className="font-medium text-sm">
+                          {relayerInfo?.configured ? (language === 'zh' ? 'Relayer 已配置' : 'Relayer Configured') : (language === 'zh' ? 'Relayer 未配置' : 'Relayer Not Configured')}
+                        </p>
+                        {relayerInfo?.configured && (
+                          <p className="text-xs text-muted-foreground font-mono">
+                            {relayerInfo.address?.slice(0, 6)}...{relayerInfo.address?.slice(-4)} | {parseFloat(relayerInfo.balance || '0').toFixed(4)} ETH
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    {relayerInfo?.configured && (
+                      <Badge variant="outline" className="text-green-500 border-green-500/50">
+                        {language === 'zh' ? '可用' : 'Ready'}
+                      </Badge>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
