@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "./ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "./ui/sheet";
-import { Menu, History, Smartphone, ArrowLeftRight, FileText, X } from "lucide-react";
+import { Menu, History, Smartphone, ArrowLeftRight, Home, Zap } from "lucide-react";
 import { WalletConnect } from "./WalletConnect";
 import { LanguageToggle } from "./LanguageToggle";
 import { useLanguage } from "@/hooks/useLanguage";
@@ -30,13 +30,16 @@ export const Header = ({ onWalletChange }: HeaderProps) => {
         </div>
 
         <nav className="hidden md:flex items-center gap-6">
-          <Link to="/" className="text-sm text-foreground hover:text-primary transition-colors">{t('swap')}</Link>
+          <Link to="/" className="text-sm text-foreground hover:text-primary transition-colors">{t('home')}</Link>
           <Link to="/mobile" className="text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1">
             <Smartphone className="w-4 h-4" />
-            {t('mobileSwap')}
+            {t('swap')}
+          </Link>
+          <Link to="/flash-swap" className="text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1">
+            <Zap className="w-4 h-4" />
+            {t('flashSwap')}
           </Link>
           <Link to="/history" className="text-sm text-muted-foreground hover:text-foreground transition-colors">{t('history')}</Link>
-          <a href="#" className="text-sm text-muted-foreground hover:text-foreground transition-colors">{t('docs')}</a>
         </nav>
 
         <div className="flex items-center gap-2 sm:gap-3">
@@ -74,8 +77,8 @@ export const Header = ({ onWalletChange }: HeaderProps) => {
                     onClick={() => setMobileMenuOpen(false)}
                     className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-secondary transition-colors"
                   >
-                    <ArrowLeftRight className="w-5 h-5 text-primary" />
-                    <span className="font-medium">{t('swap')}</span>
+                    <Home className="w-5 h-5 text-primary" />
+                    <span className="font-medium">{t('home')}</span>
                   </Link>
                   <Link 
                     to="/mobile" 
@@ -83,7 +86,15 @@ export const Header = ({ onWalletChange }: HeaderProps) => {
                     className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-secondary transition-colors"
                   >
                     <Smartphone className="w-5 h-5 text-muted-foreground" />
-                    <span>{t('mobileSwap')}</span>
+                    <span>{t('swap')}</span>
+                  </Link>
+                  <Link 
+                    to="/flash-swap" 
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-secondary transition-colors"
+                  >
+                    <Zap className="w-5 h-5 text-muted-foreground" />
+                    <span>{t('flashSwap')}</span>
                   </Link>
                   <Link 
                     to="/history" 
@@ -93,13 +104,6 @@ export const Header = ({ onWalletChange }: HeaderProps) => {
                     <History className="w-5 h-5 text-muted-foreground" />
                     <span>{t('history')}</span>
                   </Link>
-                  <a 
-                    href="#" 
-                    className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-secondary transition-colors"
-                  >
-                    <FileText className="w-5 h-5 text-muted-foreground" />
-                    <span>{t('docs')}</span>
-                  </a>
                 </nav>
 
                 {/* Bottom Section */}
