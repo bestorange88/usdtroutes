@@ -266,6 +266,80 @@ async function updateOrderStep(
     .update(updateData)
     .eq('order_id', orderId)
     .eq('step_name', stepName);
+
+  // When bridge completes (status 5), trigger destination swap
+  if (bridgeStatus.cBridgeStatus === 5) {
+    await triggerDestinationSwapFromBridge(supabase, orderId);
+  }
+}
+
+/**
+ * Trigger destination swap after cBridge completes
+ */
+async function triggerDestinationSwapFromBridge(supabase: any, orderId: string) {
+  try {
+    // Get order details
+    const { data: order, error } = await supabase
+      .from('orders')
+      .select('*')
+      .eq('id', orderId)
+      .single();
+
+    if (error || !order) {
+      console.error('Failed to fetch order for destination swap:', error);
+      return;
+    }
+
+    // Only trigger if order is in bridging status
+    if (order.status !== 'bridging') {
+      console.log(`Order ${orderId} is not in bridging status, skipping destination swap`);
+      return;
+    }
+
+    const internalSecret = Deno.env.get('INTERNAL_API_SECRET');
+    const supabaseUrl = Deno.env.get('SUPABASE_URL');
+
+    if (!internalSecret) {
+      console.error('INTERNAL_API_SECRET not configured');
+      return;
+    }
+
+    const timestamp = Date.now().toString();
+    const signature = `${internalSecret}-${timestamp}`;
+
+    // Calculate amount after platform fee
+    const platformFee = order.amount * 0.03;
+    const amountAfterFee = order.amount - platformFee;
+
+    console.log(`Triggering destination swap for order ${orderId}`);
+    console.log(`Chain: ${order.destination_chain}, Amount: ${amountAfterFee}`);
+
+    const response = await fetch(`${supabaseUrl}/functions/v1/execute-destination-swap`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-internal-signature': signature,
+        'x-internal-timestamp': timestamp,
+      },
+      body: JSON.stringify({
+        orderId,
+        chain: order.destination_chain,
+        amount: amountAfterFee.toString(),
+        recipient: order.destination_address,
+        slippage: 0.005,
+      }),
+    });
+
+    const result = await response.json();
+    
+    if (!response.ok) {
+      console.error('Destination swap trigger failed:', result);
+    } else {
+      console.log('Destination swap triggered successfully:', result);
+    }
+  } catch (error) {
+    console.error('Error triggering destination swap:', error);
+  }
 }
 
 function extractTxHash(txLink: string): string {
