@@ -1,8 +1,8 @@
-// Contract addresses - Replace with deployed addresses
+// Contract addresses - Mainnet deployed
 export const CONTRACT_ADDRESSES = {
   // Ethereum Mainnet
   ethereum: {
-    ethRouter: '0x0000000000000000000000000000000000000000', // TODO: Deploy and update
+    ethRouter: '0x3ef6404dbf6f536329ea500b7d0ef5524e390027', // Deployed EthRouter
     usdc: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
     weth: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2',
     uniswapRouter: '0xE592427A0AEce92De3Edee1F18E0157C05861564',
@@ -102,29 +102,81 @@ export const WETH_ABI = [
   ...ERC20_ABI,
 ] as const;
 
-// EthRouter ABI
+// EthRouter ABI - Deployed contract at 0x3ef6404dbf6f536329ea500b7d0ef5524e390027
 export const ETH_ROUTER_ABI = [
   {
     inputs: [
       { name: 'recipient', type: 'address' },
       { name: 'amountIn', type: 'uint256' },
       { name: 'amountOutMin', type: 'uint256' },
-      { name: 'orderId', type: 'bytes32' },
+      { name: 'poolFee', type: 'uint24' },
     ],
-    name: 'swapUsdcToEth',
+    name: 'swapUsdcToEthAndSend',
     outputs: [{ name: 'ethOut', type: 'uint256' }],
     stateMutability: 'nonpayable',
     type: 'function',
   },
   {
     inputs: [
-      { name: 'amountIn', type: 'uint256' },
-      { name: 'currentPrice', type: 'uint256' },
+      { name: 'recipient', type: 'address' },
+      { name: 'amount', type: 'uint256' },
     ],
-    name: 'calculateMinEthOutput',
-    outputs: [{ name: '', type: 'uint256' }],
+    name: 'sendEth',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'USDC',
+    outputs: [{ name: '', type: 'address' }],
     stateMutability: 'view',
     type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'WETH',
+    outputs: [{ name: '', type: 'address' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'UNI_V3_ROUTER',
+    outputs: [{ name: '', type: 'address' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'owner',
+    outputs: [{ name: '', type: 'address' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'relayer',
+    outputs: [{ name: '', type: 'address' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [{ name: '_relayer', type: 'address' }],
+    name: 'setRelayer',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      { indexed: true, name: 'recipient', type: 'address' },
+      { indexed: false, name: 'usdcIn', type: 'uint256' },
+      { indexed: false, name: 'ethOut', type: 'uint256' },
+    ],
+    name: 'SwapUsdcToEth',
+    type: 'event',
   },
 ] as const;
 
@@ -166,4 +218,12 @@ export const TOKEN_DECIMALS = {
   USDT: 18, // BSC USDT has 18 decimals
   ETH: 18,
   BNB: 18,
+} as const;
+
+// Uniswap V3 pool fees
+export const POOL_FEES = {
+  LOWEST: 100,   // 0.01%
+  LOW: 500,      // 0.05%
+  MEDIUM: 3000,  // 0.3%
+  HIGH: 10000,   // 1%
 } as const;
