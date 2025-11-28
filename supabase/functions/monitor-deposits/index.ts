@@ -1,5 +1,8 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createWalletClient, http, parseUnits, createPublicClient, encodeFunctionData } from "https://esm.sh/viem@2.40.3";
+import { bsc } from "https://esm.sh/viem@2.40.3/chains";
+import { privateKeyToAccount } from "https://esm.sh/viem@2.40.3/accounts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -14,6 +17,12 @@ const USDT_CONTRACT = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t';
 
 // TronGrid API (use TronGrid for production, or Shasta for testnet)
 const TRONGRID_API = 'https://api.trongrid.io';
+
+// cBridge contract address on BSC mainnet
+const CBRIDGE_CONTRACT_BSC = '0xdd90E5E87A2081Dcf0391920868eBc2FFB81a1aF' as `0x${string}`;
+
+// BSC USDT address
+const BSC_USDT_ADDRESS = '0x55d398326f99059fF775485246999027B3197955' as `0x${string}`;
 
 // How far back to look for transactions (in milliseconds)
 const LOOKBACK_PERIOD = 30 * 60 * 1000; // 30 minutes
@@ -363,24 +372,31 @@ async function triggerBridgeExecution(
 }
 
 /**
- * Initiate cBridge cross-chain transfer
+ * Initiate cBridge cross-chain transfer - ACTUAL ON-CHAIN IMPLEMENTATION
  */
 async function initiateCBridgeTransfer(
   amount: number,
   srcChain: 'bsc' | 'ethereum',
   dstChain: 'bsc' | 'ethereum',
   receiver: string
-): Promise<{ success: boolean; transferId?: string; error?: string }> {
+): Promise<{ success: boolean; transferId?: string; txHash?: string; error?: string }> {
   try {
+    const platformBscPrivateKey = Deno.env.get('PLATFORM_BSC_PRIVATE_KEY');
+    
+    if (!platformBscPrivateKey) {
+      console.error('PLATFORM_BSC_PRIVATE_KEY not configured');
+      return { success: false, error: 'Platform BSC wallet not configured' };
+    }
+
     const srcConfig = CBRIDGE_CHAIN_CONFIG[srcChain];
     const dstConfig = CBRIDGE_CHAIN_CONFIG[dstChain];
 
-    // Get transfer estimate first
+    // Get transfer estimate first for slippage calculation
     const estimateUrl = new URL(`${CBRIDGE_GATEWAY}/estimateAmt`);
     estimateUrl.searchParams.set('src_chain_id', srcConfig.chainId.toString());
     estimateUrl.searchParams.set('dst_chain_id', dstConfig.chainId.toString());
     estimateUrl.searchParams.set('token_symbol', 'USDT');
-    estimateUrl.searchParams.set('amt', Math.floor(amount * 1e6).toString());
+    estimateUrl.searchParams.set('amt', Math.floor(amount * 1e18).toString()); // BSC USDT has 18 decimals
     estimateUrl.searchParams.set('usr_addr', receiver);
     estimateUrl.searchParams.set('slippage_tolerance', '5000'); // 0.5%
 
@@ -395,21 +411,110 @@ async function initiateCBridgeTransfer(
 
     console.log('cBridge estimate:', estimateData);
 
-    // In production, this would:
-    // 1. Get platform's BSC wallet to sign the transaction
-    // 2. Call cBridge contract to initiate transfer
-    // 3. Return the transfer ID for monitoring
+    // Setup viem clients for BSC
+    const account = privateKeyToAccount(platformBscPrivateKey as `0x${string}`);
     
-    // For now, generate a placeholder transfer ID
-    // In real implementation, this comes from the on-chain transaction
-    const transferId = `cbridge_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    const publicClient = createPublicClient({
+      chain: bsc,
+      transport: http('https://bsc-dataseed1.binance.org'),
+    });
 
-    console.log(`cBridge transfer initiated (placeholder): ${transferId}`);
-    console.log(`Estimated receive: ${estimateData.estimated_receive_amt}`);
+    const walletClient = createWalletClient({
+      account,
+      chain: bsc,
+      transport: http('https://bsc-dataseed1.binance.org'),
+    });
+
+    // Amount in wei (BSC USDT has 18 decimals)
+    const amountWei = parseUnits(amount.toString(), 18);
+    
+    // Generate nonce for cBridge
+    const nonce = BigInt(Date.now());
+    
+    // Max slippage in basis points (0.5% = 5000)
+    const maxSlippage = estimateData.max_slippage || 5000;
+
+    console.log(`Initiating cBridge transfer:`);
+    console.log(`  From: BSC (${srcConfig.chainId})`);
+    console.log(`  To: Ethereum (${dstConfig.chainId})`);
+    console.log(`  Amount: ${amount} USDT`);
+    console.log(`  Receiver: ${receiver}`);
+    console.log(`  Nonce: ${nonce}`);
+    console.log(`  Max Slippage: ${maxSlippage}`);
+
+    // Step 1: Check USDT balance
+    const usdtBalance = await publicClient.readContract({
+      address: BSC_USDT_ADDRESS,
+      abi: ERC20_ABI,
+      functionName: 'balanceOf',
+      args: [account.address],
+    });
+
+    console.log(`Platform BSC wallet USDT balance: ${Number(usdtBalance) / 1e18}`);
+
+    if (usdtBalance < amountWei) {
+      return { 
+        success: false, 
+        error: `Insufficient USDT balance: ${Number(usdtBalance) / 1e18} < ${amount}` 
+      };
+    }
+
+    // Step 2: Check and approve USDT for cBridge contract
+    const currentAllowance = await publicClient.readContract({
+      address: BSC_USDT_ADDRESS,
+      abi: ERC20_ABI,
+      functionName: 'allowance',
+      args: [account.address, CBRIDGE_CONTRACT_BSC],
+    });
+
+    if (currentAllowance < amountWei) {
+      console.log('Approving USDT for cBridge contract...');
+      const approveTx = await walletClient.writeContract({
+        address: BSC_USDT_ADDRESS,
+        abi: ERC20_ABI,
+        functionName: 'approve',
+        args: [CBRIDGE_CONTRACT_BSC, amountWei * 2n], // Approve 2x for buffer
+      });
+      
+      console.log(`Approve tx submitted: ${approveTx}`);
+      await publicClient.waitForTransactionReceipt({ hash: approveTx });
+      console.log('USDT approved for cBridge');
+    }
+
+    // Step 3: Call cBridge send function
+    const sendTx = await walletClient.writeContract({
+      address: CBRIDGE_CONTRACT_BSC,
+      abi: CBRIDGE_BRIDGE_ABI,
+      functionName: 'send',
+      args: [
+        receiver as `0x${string}`,          // _receiver
+        BSC_USDT_ADDRESS,                   // _token
+        amountWei,                          // _amount
+        BigInt(dstConfig.chainId),          // _dstChainId
+        nonce,                              // _nonce
+        maxSlippage,                        // _maxSlippage
+      ],
+    });
+
+    console.log(`cBridge send tx submitted: ${sendTx}`);
+
+    // Wait for confirmation
+    const receipt = await publicClient.waitForTransactionReceipt({ hash: sendTx });
+    
+    if (receipt.status !== 'success') {
+      return { success: false, error: 'cBridge send transaction failed' };
+    }
+
+    console.log(`cBridge transfer confirmed in block ${receipt.blockNumber}`);
+
+    // Generate transfer ID (used by cBridge for status tracking)
+    // Format: keccak256(abi.encodePacked(sender, receiver, token, amount, dstChainId, nonce, srcChainId))
+    const transferId = sendTx; // Use tx hash as transfer ID for monitoring
 
     return { 
       success: true, 
       transferId,
+      txHash: sendTx,
     };
 
   } catch (error) {
@@ -420,6 +525,55 @@ async function initiateCBridgeTransfer(
     };
   }
 }
+
+// ERC20 ABI for approve, allowance, balanceOf
+const ERC20_ABI = [
+  {
+    inputs: [{ name: 'owner', type: 'address' }],
+    name: 'balanceOf',
+    outputs: [{ name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      { name: 'spender', type: 'address' },
+      { name: 'amount', type: 'uint256' },
+    ],
+    name: 'approve',
+    outputs: [{ name: '', type: 'bool' }],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      { name: 'owner', type: 'address' },
+      { name: 'spender', type: 'address' },
+    ],
+    name: 'allowance',
+    outputs: [{ name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+] as const;
+
+// cBridge Bridge ABI (send function)
+const CBRIDGE_BRIDGE_ABI = [
+  {
+    inputs: [
+      { name: '_receiver', type: 'address' },
+      { name: '_token', type: 'address' },
+      { name: '_amount', type: 'uint256' },
+      { name: '_dstChainId', type: 'uint64' },
+      { name: '_nonce', type: 'uint64' },
+      { name: '_maxSlippage', type: 'uint32' },
+    ],
+    name: 'send',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+] as const;
 
 /**
  * Trigger destination chain swap via internal API
