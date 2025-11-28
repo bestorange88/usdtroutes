@@ -24,6 +24,9 @@ verify_jwt = false
 [functions.flash-swap-quote]
 verify_jwt = false
 
+[functions.privacy-api]
+verify_jwt = false
+
 [functions.monitor-deposits]
 verify_jwt = false
 

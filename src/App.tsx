@@ -11,6 +11,7 @@ import Index from "./pages/Index";
 import History from "./pages/History";
 import MobileSwap from "./pages/MobileSwap";
 import FlashSwap from "./pages/FlashSwap";
+import Privacy from "./pages/Privacy";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -28,6 +29,7 @@ const App = () => (
               <Route path="/history" element={<History />} />
               <Route path="/mobile" element={<MobileSwap />} />
               <Route path="/flash-swap" element={<FlashSwap />} />
+              <Route path="/privacy" element={<Privacy />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>
