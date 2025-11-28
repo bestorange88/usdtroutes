@@ -24,7 +24,7 @@ export const Header = ({ onWalletChange }: HeaderProps) => {
         <div className="flex items-center gap-2">
           <Link to="/" className="flex items-center gap-2">
             <img src={logoImage} alt="Logo" className="w-8 h-8 sm:w-9 sm:h-9" />
-            <span className="font-bold text-lg sm:text-xl">陈氏</span>
+            <span className="font-bold text-lg sm:text-xl">老陳出品</span>
           </Link>
         </div>
 
@@ -71,7 +71,7 @@ export const Header = ({ onWalletChange }: HeaderProps) => {
                 <div className="flex items-center justify-between p-4 border-b border-border">
                   <div className="flex items-center gap-2">
                     <img src={logoImage} alt="Logo" className="w-7 h-7" />
-                    <span className="font-bold">陈氏</span>
+                    <span className="font-bold">老陳出品</span>
                   </div>
                 </div>
 
