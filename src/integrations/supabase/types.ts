@@ -175,6 +175,78 @@ export type Database = {
         }
         Relationships: []
       }
+      privacy_eth_transfers: {
+        Row: {
+          amount_eth: number
+          created_at: string
+          error_message: string | null
+          id: string
+          note: string | null
+          recipient: string
+          status: string
+          tx_hash: string | null
+          updated_at: string
+          via_private_relay: boolean
+          wallet_address: string
+        }
+        Insert: {
+          amount_eth: number
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          note?: string | null
+          recipient: string
+          status?: string
+          tx_hash?: string | null
+          updated_at?: string
+          via_private_relay?: boolean
+          wallet_address: string
+        }
+        Update: {
+          amount_eth?: number
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          note?: string | null
+          recipient?: string
+          status?: string
+          tx_hash?: string | null
+          updated_at?: string
+          via_private_relay?: boolean
+          wallet_address?: string
+        }
+        Relationships: []
+      }
+      privacy_settings: {
+        Row: {
+          created_at: string
+          enabled: boolean
+          id: string
+          max_gas_increase_percent: number
+          provider: string
+          updated_at: string
+          wallet_address: string
+        }
+        Insert: {
+          created_at?: string
+          enabled?: boolean
+          id?: string
+          max_gas_increase_percent?: number
+          provider?: string
+          updated_at?: string
+          wallet_address: string
+        }
+        Update: {
+          created_at?: string
+          enabled?: boolean
+          id?: string
+          max_gas_increase_percent?: number
+          provider?: string
+          updated_at?: string
+          wallet_address?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

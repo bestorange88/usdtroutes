@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "./ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "./ui/sheet";
-import { Menu, History, Smartphone, ArrowLeftRight, Home, Zap } from "lucide-react";
+import { Menu, History, Smartphone, Home, Zap, Shield } from "lucide-react";
 import { WalletConnect } from "./WalletConnect";
 import { LanguageToggle } from "./LanguageToggle";
 import { useLanguage } from "@/hooks/useLanguage";
@@ -38,6 +38,10 @@ export const Header = ({ onWalletChange }: HeaderProps) => {
           <Link to="/flash-swap" className="text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1">
             <Zap className="w-4 h-4" />
             {t('flashSwap')}
+          </Link>
+          <Link to="/privacy" className="text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1">
+            <Shield className="w-4 h-4" />
+            {t('privacy')}
           </Link>
           <Link to="/history" className="text-sm text-muted-foreground hover:text-foreground transition-colors">{t('history')}</Link>
         </nav>
@@ -95,6 +99,14 @@ export const Header = ({ onWalletChange }: HeaderProps) => {
                   >
                     <Zap className="w-5 h-5 text-muted-foreground" />
                     <span>{t('flashSwap')}</span>
+                  </Link>
+                  <Link 
+                    to="/privacy" 
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-secondary transition-colors"
+                  >
+                    <Shield className="w-5 h-5 text-muted-foreground" />
+                    <span>{t('privacy')}</span>
                   </Link>
                   <Link 
                     to="/history" 
