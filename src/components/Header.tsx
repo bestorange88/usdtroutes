@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "./ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "./ui/sheet";
-import { Menu, History, Smartphone, Home, Zap, Shield } from "lucide-react";
+import { Menu, History, Smartphone, Home, Zap, Shield, BookOpen } from "lucide-react";
 import { WalletConnect } from "./WalletConnect";
 import { LanguageToggle } from "./LanguageToggle";
 import { useLanguage } from "@/hooks/useLanguage";
@@ -44,6 +44,10 @@ export const Header = ({ onWalletChange }: HeaderProps) => {
             {t('privacy')}
           </Link>
           <Link to="/history" className="text-sm text-muted-foreground hover:text-foreground transition-colors">{t('history')}</Link>
+          <Link to="/guide" className="text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1">
+            <BookOpen className="w-4 h-4" />
+            {t('guide')}
+          </Link>
         </nav>
 
         <div className="flex items-center gap-2 sm:gap-3">
@@ -115,6 +119,14 @@ export const Header = ({ onWalletChange }: HeaderProps) => {
                   >
                     <History className="w-5 h-5 text-muted-foreground" />
                     <span>{t('history')}</span>
+                  </Link>
+                  <Link 
+                    to="/guide" 
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-secondary transition-colors"
+                  >
+                    <BookOpen className="w-5 h-5 text-muted-foreground" />
+                    <span>{t('guide')}</span>
                   </Link>
                 </nav>
 
