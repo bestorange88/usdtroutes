@@ -2,8 +2,8 @@ import { createConfig, http } from 'wagmi';
 import { mainnet, bsc } from 'wagmi/chains';
 import { injected, walletConnect } from 'wagmi/connectors';
 
-// WalletConnect Project ID - Get yours at https://cloud.walletconnect.com
-const projectId = 'YOUR_WALLETCONNECT_PROJECT_ID';
+// WalletConnect Project ID
+const projectId = '8b6821030c3e774865e6275da35e7df9';
 
 export const wagmiConfig = createConfig({
   chains: [mainnet, bsc],
