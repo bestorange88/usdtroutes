@@ -9,7 +9,7 @@ import "@openzeppelin/contracts/access/Ownable.sol";
 /**
  * @title EthRouter
  * @dev Router contract for receiving bridged assets on Ethereum and performing swaps
- * Handles USDT -> USDC swaps via Uniswap V3
+ * Handles USDT -> USDC and USDC -> ETH swaps via Uniswap V3
  */
 contract EthRouter is ReentrancyGuard, Ownable {
     using SafeERC20 for IERC20;
@@ -17,12 +17,16 @@ contract EthRouter is ReentrancyGuard, Ownable {
     // Token addresses on Ethereum
     address public constant USDT = 0xdAC17F958D2ee523a2206206994597C13D831ec7;
     address public constant USDC = 0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48;
+    address public constant WETH = 0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2;
     
     // Uniswap V3 Router
     address public constant UNISWAP_ROUTER = 0xE592427A0AEce92De3Edee1F18E0157C05861564;
     
     // cBridge contract
     address public cBridgeContract;
+    
+    // Relayer address (authorized to execute flash swaps)
+    address public relayer;
     
     // Minimum amount for swap (to avoid dust)
     uint256 public minSwapAmount = 1e6; // 1 USDT/USDC (6 decimals)
@@ -40,6 +44,13 @@ contract EthRouter is ReentrancyGuard, Ownable {
         bytes32 orderId
     );
     
+    event SwapUsdcToEth(
+        address indexed recipient,
+        uint256 usdcIn,
+        uint256 ethOut,
+        bytes32 orderId
+    );
+    
     event TokensDelivered(
         address indexed recipient,
         address token,
@@ -50,10 +61,17 @@ contract EthRouter is ReentrancyGuard, Ownable {
     event SlippageToleranceUpdated(uint256 oldValue, uint256 newValue);
     event MinSwapAmountUpdated(uint256 oldValue, uint256 newValue);
     event CBridgeContractUpdated(address oldAddress, address newAddress);
+    event RelayerUpdated(address oldAddress, address newAddress);
+
+    modifier onlyRelayer() {
+        require(msg.sender == relayer || msg.sender == owner(), "Not authorized");
+        _;
+    }
 
     constructor(address _cBridgeContract) Ownable(msg.sender) {
         require(_cBridgeContract != address(0), "Invalid cBridge address");
         cBridgeContract = _cBridgeContract;
+        relayer = msg.sender;
     }
 
     /**
@@ -132,11 +150,74 @@ contract EthRouter is ReentrancyGuard, Ownable {
     }
 
     /**
+     * @dev Execute swap from USDC to ETH (Flash Swap)
+     * Called after cross-chain USDC arrives
+     * @param recipient Address to receive ETH
+     * @param amountIn Amount of USDC to swap (in 6 decimals)
+     * @param amountOutMin Minimum ETH to receive (slippage protection)
+     * @param orderId Order ID for tracking
+     */
+    function swapUsdcToEth(
+        address recipient,
+        uint256 amountIn,
+        uint256 amountOutMin,
+        bytes32 orderId
+    ) external onlyRelayer nonReentrant returns (uint256 ethOut) {
+        require(recipient != address(0), "Invalid recipient");
+        require(amountIn >= minSwapAmount, "Amount too small");
+        
+        // Check contract has enough USDC
+        uint256 usdcBalance = IERC20(USDC).balanceOf(address(this));
+        require(usdcBalance >= amountIn, "Insufficient USDC balance");
+        
+        // Approve Uniswap Router
+        IERC20(USDC).safeApprove(UNISWAP_ROUTER, amountIn);
+        
+        // Execute swap USDC -> WETH via Uniswap V3
+        ISwapRouter.ExactInputSingleParams memory params = ISwapRouter.ExactInputSingleParams({
+            tokenIn: USDC,
+            tokenOut: WETH,
+            fee: 500, // 0.05% pool fee
+            recipient: address(this),
+            deadline: block.timestamp + 300,
+            amountIn: amountIn,
+            amountOutMinimum: amountOutMin,
+            sqrtPriceLimitX96: 0
+        });
+        
+        uint256 wethOut = ISwapRouter(UNISWAP_ROUTER).exactInputSingle(params);
+        require(wethOut >= amountOutMin, "Slippage too high");
+        
+        // Unwrap WETH to ETH
+        IWETH(WETH).withdraw(wethOut);
+        
+        // Send ETH to recipient
+        (bool success, ) = recipient.call{value: wethOut}("");
+        require(success, "ETH transfer failed");
+        
+        emit SwapUsdcToEth(recipient, amountIn, wethOut, orderId);
+        
+        return wethOut;
+    }
+
+    /**
      * @dev Calculate minimum output with slippage
      */
     function calculateMinOutput(uint256 amountIn) public view returns (uint256) {
         // For stablecoins, 1:1 ratio minus slippage
         return amountIn * (10000 - slippageTolerance) / 10000;
+    }
+
+    /**
+     * @dev Calculate minimum ETH output with slippage
+     * @param amountIn USDC amount (6 decimals)
+     * @param currentPrice Current USDC/ETH price (ETH price in USDC, e.g., 3000e6 = 3000 USDC per ETH)
+     */
+    function calculateMinEthOutput(uint256 amountIn, uint256 currentPrice) public view returns (uint256) {
+        // Convert USDC (6 decimals) to ETH (18 decimals)
+        // amountIn is in 6 decimals, currentPrice is USDC per ETH in 6 decimals
+        uint256 expectedEth = (amountIn * 1e18) / currentPrice;
+        return expectedEth * (10000 - slippageTolerance) / 10000;
     }
 
     /**
@@ -166,14 +247,28 @@ contract EthRouter is ReentrancyGuard, Ownable {
     }
 
     /**
-     * @dev Emergency withdraw stuck tokens (owner only)
+     * @dev Update relayer address (owner only)
      */
-    function emergencyWithdraw(address token, uint256 amount) external onlyOwner {
-        IERC20(token).safeTransfer(owner(), amount);
+    function setRelayer(address _relayer) external onlyOwner {
+        require(_relayer != address(0), "Invalid address");
+        emit RelayerUpdated(relayer, _relayer);
+        relayer = _relayer;
     }
 
     /**
-     * @dev Receive ETH for gas (if needed)
+     * @dev Emergency withdraw stuck tokens (owner only)
+     */
+    function emergencyWithdraw(address token, uint256 amount) external onlyOwner {
+        if (token == address(0)) {
+            (bool success, ) = owner().call{value: amount}("");
+            require(success, "ETH transfer failed");
+        } else {
+            IERC20(token).safeTransfer(owner(), amount);
+        }
+    }
+
+    /**
+     * @dev Receive ETH for unwrapping WETH
      */
     receive() external payable {}
 }
@@ -192,4 +287,11 @@ interface ISwapRouter {
     }
     
     function exactInputSingle(ExactInputSingleParams calldata params) external payable returns (uint256 amountOut);
+}
+
+// WETH Interface
+interface IWETH {
+    function deposit() external payable;
+    function withdraw(uint256 wad) external;
+    function balanceOf(address account) external view returns (uint256);
 }

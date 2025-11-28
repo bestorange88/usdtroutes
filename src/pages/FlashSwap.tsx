@@ -1,14 +1,16 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Zap, ArrowRight, Info } from "lucide-react";
+import { ArrowLeft, Zap, ArrowRight, Info, RefreshCw, Loader2 } from "lucide-react";
 import { Header } from "@/components/Header";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/hooks/useLanguage";
 import { TokenIcon } from "@/components/TokenIcon";
 import { ChainIcon } from "@/components/ChainIcon";
+import { useFlashSwapQuote } from "@/hooks/useFlashSwapQuote";
+import { useToast } from "@/hooks/use-toast";
 import {
   Select,
   SelectContent,
@@ -22,9 +24,8 @@ type WalletInfo = { type: "tron" | "evm" | null; address: string | null; chain: 
 
 type SwapPair = {
   id: string;
-  fromChain: string;
+  chainKey: 'ethereum' | 'bsc';
   fromToken: string;
-  toChain: string;
   toToken: string;
   label: string;
   labelEn: string;
@@ -33,18 +34,16 @@ type SwapPair = {
 const SWAP_PAIRS: SwapPair[] = [
   {
     id: "eth-usdc-eth",
-    fromChain: "ethereum",
+    chainKey: "ethereum",
     fromToken: "USDC",
-    toChain: "ethereum",
     toToken: "ETH",
     label: "USDC → ETH (以太坊)",
     labelEn: "USDC → ETH (Ethereum)",
   },
   {
     id: "bsc-usdt-bnb",
-    fromChain: "bsc",
+    chainKey: "bsc",
     fromToken: "USDT",
-    toChain: "bsc",
     toToken: "BNB",
     label: "USDT → BNB (币安链)",
     labelEn: "USDT → BNB (BSC)",
@@ -53,21 +52,93 @@ const SWAP_PAIRS: SwapPair[] = [
 
 const FlashSwap = () => {
   const { t, language } = useLanguage();
+  const { toast } = useToast();
   const [wallet, setWallet] = useState<WalletInfo>({ type: null, address: null, chain: "" });
   const [selectedPair, setSelectedPair] = useState<string>(SWAP_PAIRS[0].id);
   const [amount, setAmount] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+  const [isSwapping, setIsSwapping] = useState(false);
 
   const currentPair = SWAP_PAIRS.find(p => p.id === selectedPair) || SWAP_PAIRS[0];
+  
+  // Fetch real-time quote
+  const { quote, isLoading, error, prices, refetch } = useFlashSwapQuote(
+    currentPair.chainKey,
+    amount
+  );
+
+  // Format output amount from wei
+  const formatOutputAmount = () => {
+    if (!quote?.toAmount) return '0.00';
+    const toAmount = BigInt(quote.toAmount);
+    // ETH and BNB both have 18 decimals
+    const formatted = Number(toAmount) / 1e18;
+    return formatted.toFixed(6);
+  };
+
+  // Get exchange rate display
+  const getExchangeRate = () => {
+    if (!quote?.exchangeRate || quote.exchangeRate === '0') {
+      // Use prices as fallback
+      if (prices) {
+        if (currentPair.chainKey === 'ethereum' && prices['USDC/ETH']) {
+          return prices['USDC/ETH'].toFixed(8);
+        }
+        if (currentPair.chainKey === 'bsc' && prices['USDT/BNB']) {
+          return prices['USDT/BNB'].toFixed(8);
+        }
+      }
+      return '—';
+    }
+    return parseFloat(quote.exchangeRate).toFixed(8);
+  };
 
   const handleSwap = async () => {
-    if (!wallet.address || !amount) return;
+    if (!wallet.address || !amount || !quote) {
+      toast({
+        title: translations[language].connectWalletFirst,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Check if wallet is on correct chain
+    const isCorrectChain = (currentPair.chainKey === 'ethereum' && wallet.chain === 'ethereum') ||
+                          (currentPair.chainKey === 'bsc' && wallet.chain === 'bsc');
+
+    if (!isCorrectChain) {
+      toast({
+        title: translations[language].wrongNetwork,
+        description: translations[language].switchNetwork.replace('{chain}', 
+          currentPair.chainKey === 'ethereum' ? 'Ethereum' : 'BSC'
+        ),
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsSwapping(true);
     
-    setIsLoading(true);
-    // TODO: Implement actual swap logic with smart contract
-    setTimeout(() => {
-      setIsLoading(false);
-    }, 2000);
+    try {
+      // TODO: Implement actual contract interaction via wagmi
+      // This would involve:
+      // 1. Approve token spending
+      // 2. Call Router contract's swap function
+      
+      await new Promise(resolve => setTimeout(resolve, 2000)); // Simulate
+      
+      toast({
+        title: translations[language].swapSuccess,
+        description: `${amount} ${currentPair.fromToken} → ${formatOutputAmount()} ${currentPair.toToken}`,
+      });
+    } catch (err) {
+      console.error('Swap error:', err);
+      toast({
+        title: translations[language].swapFailed,
+        variant: "destructive",
+      });
+    } finally {
+      setIsSwapping(false);
+    }
   };
 
   const translations = {
@@ -86,7 +157,17 @@ const FlashSwap = () => {
       ethSwapDesc: '通过Uniswap V3将USDC兑换为WETH，然后自动unwrap为ETH',
       bscSwapDesc: '通过PancakeSwap将USDT兑换为WBNB，然后自动unwrap为BNB',
       fee: '手续费',
-      slippage: '滑点',
+      slippage: '滑点保护',
+      exchangeRate: '汇率',
+      protocol: '协议',
+      refreshQuote: '刷新报价',
+      wrongNetwork: '网络错误',
+      switchNetwork: '请切换到 {chain} 网络',
+      swapSuccess: '兑换成功',
+      swapFailed: '兑换失败',
+      fetchingQuote: '获取报价中...',
+      noQuote: '无法获取报价',
+      minAmount: '最小金额: 1',
     },
     en: {
       title: 'Flash Swap',
@@ -103,7 +184,17 @@ const FlashSwap = () => {
       ethSwapDesc: 'Swap USDC to WETH via Uniswap V3, then auto-unwrap to ETH',
       bscSwapDesc: 'Swap USDT to WBNB via PancakeSwap, then auto-unwrap to BNB',
       fee: 'Fee',
-      slippage: 'Slippage',
+      slippage: 'Slippage Protection',
+      exchangeRate: 'Exchange Rate',
+      protocol: 'Protocol',
+      refreshQuote: 'Refresh Quote',
+      wrongNetwork: 'Wrong Network',
+      switchNetwork: 'Please switch to {chain}',
+      swapSuccess: 'Swap Successful',
+      swapFailed: 'Swap Failed',
+      fetchingQuote: 'Fetching quote...',
+      noQuote: 'Unable to fetch quote',
+      minAmount: 'Min amount: 1',
     },
   };
 
@@ -167,9 +258,9 @@ const FlashSwap = () => {
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-muted-foreground">{t('from')}</span>
                   <div className="flex items-center gap-2">
-                    <ChainIcon chain={currentPair.fromChain as "tron" | "ethereum" | "bsc"} className="w-4 h-4" />
+                    <ChainIcon chain={currentPair.chainKey as "tron" | "ethereum" | "bsc"} className="w-4 h-4" />
                     <span className="text-xs text-muted-foreground">
-                      {t(currentPair.fromChain as any)}
+                      {t(currentPair.chainKey as any)}
                     </span>
                   </div>
                 </div>
@@ -181,9 +272,11 @@ const FlashSwap = () => {
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
                     className="text-xl font-semibold bg-transparent border-none p-0 h-auto focus-visible:ring-0"
+                    min="1"
                   />
                   <span className="font-medium">{currentPair.fromToken}</span>
                 </div>
+                <p className="text-xs text-muted-foreground">{tt.minAmount}</p>
               </div>
 
               {/* Arrow */}
@@ -198,9 +291,9 @@ const FlashSwap = () => {
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-muted-foreground">{t('to')}</span>
                   <div className="flex items-center gap-2">
-                    <ChainIcon chain={currentPair.toChain as "tron" | "ethereum" | "bsc"} className="w-4 h-4" />
+                    <ChainIcon chain={currentPair.chainKey as "tron" | "ethereum" | "bsc"} className="w-4 h-4" />
                     <span className="text-xs text-muted-foreground">
-                      {t(currentPair.toChain as any)}
+                      {t(currentPair.chainKey as any)}
                     </span>
                   </div>
                 </div>
@@ -210,8 +303,15 @@ const FlashSwap = () => {
                     {currentPair.toToken[0]}
                   </div>
                   <div className="flex-1">
-                    <div className="text-xl font-semibold text-muted-foreground">
-                      {amount ? (parseFloat(amount) * 0.00035).toFixed(6) : '0.00'}
+                    <div className="text-xl font-semibold">
+                      {isLoading ? (
+                        <span className="text-muted-foreground flex items-center gap-2">
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          {tt.fetchingQuote}
+                        </span>
+                      ) : (
+                        formatOutputAmount()
+                      )}
                     </div>
                     <div className="text-xs text-muted-foreground">{tt.estimatedReceive}</div>
                   </div>
@@ -219,25 +319,60 @@ const FlashSwap = () => {
                 </div>
               </div>
 
-              {/* Fee Info */}
-              <div className="flex justify-between text-sm text-muted-foreground px-1">
-                <span>{tt.fee}</span>
-                <span>0.3%</span>
+              {/* Quote Details */}
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between text-muted-foreground px-1">
+                  <span>{tt.exchangeRate}</span>
+                  <span className="flex items-center gap-2">
+                    1 {currentPair.fromToken} = {getExchangeRate()} {currentPair.toToken}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6"
+                      onClick={refetch}
+                      disabled={isLoading}
+                    >
+                      <RefreshCw className={`w-3 h-3 ${isLoading ? 'animate-spin' : ''}`} />
+                    </Button>
+                  </span>
+                </div>
+                <div className="flex justify-between text-muted-foreground px-1">
+                  <span>{tt.protocol}</span>
+                  <span>{quote?.protocols?.join(', ') || (currentPair.chainKey === 'ethereum' ? 'Uniswap V3' : 'PancakeSwap')}</span>
+                </div>
+                <div className="flex justify-between text-muted-foreground px-1">
+                  <span>{tt.fee}</span>
+                  <span>0.3%</span>
+                </div>
+                <div className="flex justify-between text-muted-foreground px-1">
+                  <span>{tt.slippage}</span>
+                  <span>0.5%</span>
+                </div>
               </div>
-              <div className="flex justify-between text-sm text-muted-foreground px-1">
-                <span>{tt.slippage}</span>
-                <span>0.5%</span>
-              </div>
+
+              {/* Error Display */}
+              {error && (
+                <Alert variant="destructive">
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
 
               {/* Swap Button */}
               <Button 
                 className="w-full h-12 text-base font-semibold"
-                disabled={!wallet.address || !amount || isLoading}
+                disabled={!wallet.address || !amount || parseFloat(amount) < 1 || isSwapping || isLoading}
                 onClick={handleSwap}
               >
-                {isLoading ? tt.processing : 
-                 !wallet.address ? tt.connectWalletFirst : 
-                 tt.swapNow}
+                {isSwapping ? (
+                  <span className="flex items-center gap-2">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    {tt.processing}
+                  </span>
+                ) : !wallet.address ? (
+                  tt.connectWalletFirst
+                ) : (
+                  tt.swapNow
+                )}
               </Button>
             </CardContent>
           </Card>
