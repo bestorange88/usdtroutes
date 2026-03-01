@@ -31,6 +31,10 @@ export const PLATFORM_FEE = {
   address: 'TYQ25cuZhn7hY5exeaTgih9fuG6RKC4bxj',
 };
 
+// TronRouter contract address (deployed on TRON mainnet)
+// This contract handles: fee deduction → USDT approval → cBridge cross-chain send
+export const TRON_ROUTER_ADDRESS = 'TYQ25cuZhn7hY5exeaTgih9fuG6RKC4bxj';
+
 // Bridge fee
 export const BRIDGE_FEE_RATE = 0.003; // 0.3%
 

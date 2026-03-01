@@ -128,11 +128,13 @@ export const api = {
       return await response.json();
     } catch (error) {
       console.error('Risk check error:', error);
+      // On API failure, return unknown risk to prevent unsafe transactions
+      // Do NOT silently return 'safe' - this could allow sanctioned addresses through
       return {
-        level: 'safe',
-        score: 0,
-        reasons: [],
-        source: 'Fallback',
+        level: 'unknown',
+        score: -1,
+        reasons: ['Risk check service unavailable - please retry'],
+        source: 'Error',
         lastChecked: new Date().toISOString(),
       };
     }

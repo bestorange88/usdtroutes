@@ -12,7 +12,7 @@ export const CONTRACT_ADDRESSES = {
     bscRouter: '0x3ef6404dbf6f536329ea500b7d0ef5524e390027', // Deployed BscRouterV3
     usdt: '0x55d398326f99059fF775485246999027B3197955',
     wbnb: '0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c',
-    pancakeRouter: '0x10ED43C718714eb63d5aA57B78B54704E256024E', // PancakeSwap V2 Router
+    pancakeRouter: '0x13f4EA83D0bd40E75C8222255bc855a974568Dd4', // PancakeSwap V3 Smart Router
   },
 };
 

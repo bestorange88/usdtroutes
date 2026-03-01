@@ -65,7 +65,7 @@ export const TransferModeSwap = ({ className }: TransferModeSwapProps) => {
 
     try {
       const result = await api.createOrder({
-        userWalletAddress: PLATFORM_DEPOSIT_ADDRESS, // Using platform address as placeholder
+        userWalletAddress: destinationAddress, // Use the user's destination wallet address for order tracking
         destinationChain: destination,
         destinationAddress,
         amount: parseFloat(amount),

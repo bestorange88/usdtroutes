@@ -1,0 +1,20 @@
+{
+  "name": "tron-bridge-contracts",
+  "version": "1.0.0",
+  "description": "Smart contracts for TRON USDT cross-chain router",
+  "scripts": {
+    "compile": "npx hardhat compile",
+    "deploy:eth": "npx hardhat run scripts/deploy-eth-router.ts --network ethereum",
+    "deploy:bsc": "npx hardhat run scripts/deploy-bsc-router.ts --network bsc",
+    "deploy:eth:testnet": "npx hardhat run scripts/deploy-eth-router.ts --network sepolia",
+    "deploy:bsc:testnet": "npx hardhat run scripts/deploy-bsc-router.ts --network bscTestnet",
+    "verify:eth": "npx hardhat verify --network ethereum",
+    "verify:bsc": "npx hardhat verify --network bsc"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^4.0.0",
+    "@openzeppelin/contracts": "^4.9.6",
+    "dotenv": "^16.3.1",
+    "hardhat": "^2.19.4"
+  }
+}

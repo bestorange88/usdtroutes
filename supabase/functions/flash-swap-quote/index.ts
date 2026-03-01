@@ -52,15 +52,20 @@ async function get1inchQuote(
   amount: string
 ): Promise<QuoteResponse | null> {
   try {
+    const apiKey = Deno.env.get('ONEINCH_API_KEY');
+    if (!apiKey) {
+      console.log('1inch API key not configured (ONEINCH_API_KEY), using fallback');
+      return null;
+    }
+
     const url = `https://api.1inch.dev/swap/v6.0/${chainId}/quote?src=${fromToken}&dst=${toToken}&amount=${amount}`;
     
     console.log(`Fetching 1inch quote: ${url}`);
     
-    // Note: 1inch API requires an API key for production
-    // For demo purposes, we'll use a fallback estimation
     const response = await fetch(url, {
       headers: {
         'Accept': 'application/json',
+        'Authorization': `Bearer ${apiKey}`,
       },
     });
 

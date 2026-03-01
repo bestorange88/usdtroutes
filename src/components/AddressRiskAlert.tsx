@@ -4,7 +4,7 @@ import { useLanguage } from "@/hooks/useLanguage";
 import { cn } from "@/lib/utils";
 import type { TranslationKey } from "@/lib/i18n";
 
-export type RiskLevel = "safe" | "low" | "medium" | "high" | "blocked";
+export type RiskLevel = "safe" | "low" | "medium" | "high" | "blocked" | "unknown";
 
 interface RiskInfo {
   level: RiskLevel;
@@ -68,6 +68,14 @@ const riskConfig: Record<RiskLevel, {
     bgColor: "bg-destructive/10",
     borderColor: "border-destructive/30",
     titleKey: "addressBlockedTitle",
+    allowProceed: false,
+  },
+  unknown: {
+    icon: AlertTriangle,
+    color: "text-yellow-500",
+    bgColor: "bg-yellow-500/10",
+    borderColor: "border-yellow-500/30",
+    titleKey: "mediumRisk",
     allowProceed: false,
   },
 };
@@ -231,12 +239,12 @@ export const useAddressRiskCheck = () => {
       };
     } catch (error) {
       console.error('Risk check error:', error);
-      // Return safe as fallback if API fails
+      // Return unknown as fallback if API fails - do NOT return 'safe'
       return {
-        level: 'safe',
-        score: 0,
-        reasons: [],
-        source: 'Fallback',
+        level: 'unknown',
+        score: -1,
+        reasons: ['Risk check service unavailable - please retry'],
+        source: 'Error',
         lastChecked: 'Just now',
       };
     }

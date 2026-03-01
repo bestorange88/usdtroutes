@@ -10,7 +10,7 @@ import { useOrderTracking } from "@/hooks/useOrderTracking";
 import { useBridgeEstimate } from "@/hooks/useBridgeEstimate";
 import { useTronLink } from "@/hooks/useTronLink";
 import { api } from "@/lib/api";
-import { CHAIN_CONFIG } from "@/lib/cbridge";
+import { CHAIN_CONFIG, TRON_ROUTER_ADDRESS } from "@/lib/cbridge";
 import { ArrowDown, ChevronDown, Wallet, Info, Clock, Percent, AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -108,10 +108,10 @@ export const SwapCard = ({ walletAddress }: SwapCardProps) => {
 
       const destinationChainId = CHAIN_CONFIG[destination].chainId;
       
-      // For now, just transfer platform fee directly
-      // In production, this would interact with the deployed TronRouter contract
+      // Execute cross-chain transfer via the deployed TronRouter contract
+      // The TronRouter handles: USDT approval → platform fee deduction → cBridge transfer
       const txResult = await tronLink.executeCrossChainTransfer(
-        'PLACEHOLDER_ROUTER_ADDRESS', // Replace with deployed router address
+        TRON_ROUTER_ADDRESS,
         parseFloat(amount),
         destinationAddress,
         destinationChainId

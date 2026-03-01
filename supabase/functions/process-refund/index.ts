@@ -230,23 +230,101 @@ async function handleManualRefund(req: Request, supabase: any) {
   );
 }
 
+// cBridge API endpoint
+const CBRIDGE_GATEWAY = 'https://cbridge-prod2.celer.app/v2';
+
 /**
- * Initiate cBridge refund (placeholder - actual implementation depends on cBridge SDK)
+ * Initiate cBridge refund via the cBridge gateway API
  */
 async function initiateCBridgeRefund(transferId: string): Promise<{
   success: boolean;
   refundTxHash?: string;
 }> {
-  // In production, this would call the cBridge refund API
-  // For now, return unsuccessful to trigger manual processing
   console.log(`Attempting cBridge refund for transfer: ${transferId}`);
-  
-  // cBridge refund process:
-  // 1. Check transfer status to confirm it's refundable
-  // 2. Call withdrawLiquidity or requestRefund based on status
-  // 3. Wait for refund confirmation
-  
-  return {
-    success: false,
-  };
+
+  try {
+    // Step 1: Check transfer status to confirm it's refundable
+    const statusResponse = await fetch(`${CBRIDGE_GATEWAY}/getTransferStatus`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ transfer_id: transferId }),
+    });
+
+    const statusData = await statusResponse.json();
+
+    if (statusData.err) {
+      console.error('cBridge status check error:', statusData.err);
+      return { success: false };
+    }
+
+    const cBridgeStatus = statusData.status;
+    console.log(`Transfer ${transferId} cBridge status: ${cBridgeStatus}`);
+
+    // Status 7 = TRANSFER_TO_BE_REFUNDED
+    // Status 8 = TRANSFER_REFUND_TO_BE_CONFIRMED
+    // Status 9 = TRANSFER_REFUNDED (already done)
+    if (cBridgeStatus === 9) {
+      // Already refunded
+      return {
+        success: true,
+        refundTxHash: statusData.dst_block_tx_link
+          ? statusData.dst_block_tx_link.split('/tx/').pop()
+          : transferId,
+      };
+    }
+
+    if (cBridgeStatus !== 7 && cBridgeStatus !== 8) {
+      console.log(`Transfer ${transferId} is not in refundable state (status: ${cBridgeStatus})`);
+      return { success: false };
+    }
+
+    // Step 2: Request withdrawal of refund from cBridge
+    const withdrawResponse = await fetch(`${CBRIDGE_GATEWAY}/withdrawLiquidity`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        transfer_id: transferId,
+        estimated_received_amt: statusData.refund_amt || '0',
+      }),
+    });
+
+    const withdrawData = await withdrawResponse.json();
+
+    if (withdrawData.err) {
+      console.error('cBridge withdraw error:', withdrawData.err);
+      return { success: false };
+    }
+
+    console.log(`Refund initiated for transfer ${transferId}:`, withdrawData);
+
+    // Step 3: Poll for refund confirmation (up to 60 seconds)
+    for (let i = 0; i < 12; i++) {
+      await new Promise(resolve => setTimeout(resolve, 5000));
+
+      const pollResponse = await fetch(`${CBRIDGE_GATEWAY}/getTransferStatus`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transfer_id: transferId }),
+      });
+
+      const pollData = await pollResponse.json();
+
+      if (pollData.status === 9) {
+        // TRANSFER_REFUNDED - success
+        const refundTxHash = pollData.src_block_tx_link
+          ? pollData.src_block_tx_link.split('/tx/').pop()
+          : transferId;
+        console.log(`Refund confirmed for transfer ${transferId}: ${refundTxHash}`);
+        return { success: true, refundTxHash };
+      }
+    }
+
+    // Refund initiated but not yet confirmed - return partial success
+    // The scheduler will check again later
+    console.log(`Refund initiated but not yet confirmed for transfer ${transferId}`);
+    return { success: false };
+  } catch (error) {
+    console.error('cBridge refund error:', error);
+    return { success: false };
+  }
 }
