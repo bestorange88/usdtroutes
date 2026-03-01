@@ -1,0 +1,37 @@
+project_id = "wglezgzwdjtjyqdlfvnu"
+
+[functions.execute-bridge]
+verify_jwt = false
+
+[functions.check-address-risk]
+verify_jwt = false
+
+[functions.create-order]
+verify_jwt = false
+
+[functions.get-order-status]
+verify_jwt = false
+
+[functions.update-order-status]
+verify_jwt = false
+
+[functions.monitor-bridge-status]
+verify_jwt = false
+
+[functions.process-refund]
+verify_jwt = false
+
+[functions.flash-swap-quote]
+verify_jwt = false
+
+[functions.privacy-api]
+verify_jwt = false
+
+[functions.monitor-deposits]
+verify_jwt = false
+
+[functions.scheduler]
+verify_jwt = false
+
+[functions.execute-destination-swap]
+verify_jwt = false
